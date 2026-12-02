@@ -518,6 +518,56 @@
       </div>
     </section>
 
+    <!-- PAINEL DE SELEÇÃO DIRETA POR DROPDOWN (MAKE & MODEL - SEM DIGITAÇÃO) -->
+    <section id="quickMakeModelPanel" class="bg-gradient-to-br from-slate-900 via-slate-900/95 to-slate-950 border border-amber-500/40 rounded-2xl p-4 sm:p-5 shadow-xl space-y-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="text-[10px] uppercase tracking-widest text-amber-400 font-bold">Seleção Padronizada • Zero Erros de Digitação</span>
+          <h2 class="text-sm sm:text-base font-extrabold text-white">🚗 Escolha a Marca (Make) e o Modelo (Model) no Menu Dropdown</h2>
+        </div>
+        <span id="quickCatalogCountBadge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 font-semibold">
+          Catálogo Oficial Carregado
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end text-xs">
+        <div>
+          <label for="quickMakeSelect" class="block text-slate-200 font-bold mb-1">1. Marca (Make) ▾</label>
+          <select id="quickMakeSelect" onchange="onQuickMakeChange()"
+            class="w-full bg-slate-950 border border-slate-700 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-semibold focus:border-amber-400 focus:outline-none cursor-pointer">
+            <option value="">-- Selecione a Marca (Make) --</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="quickModelSelect" class="block text-slate-200 font-bold mb-1">2. Modelo (Model) ▾</label>
+          <select id="quickModelSelect" onchange="onQuickModelChange()" disabled
+            class="w-full bg-slate-950 border border-slate-700 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-semibold focus:border-amber-400 focus:outline-none cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
+            <option value="">-- Escolha a Marca primeiro --</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="quickTrimSelect" class="block text-slate-300 font-semibold mb-1">3. Versão / Carroceria (Opcional) ▾</label>
+          <select id="quickTrimSelect" disabled
+            class="w-full bg-slate-950 border border-slate-700 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-medium focus:border-amber-400 focus:outline-none cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
+            <option value="">Todas as versões do modelo</option>
+          </select>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2">
+          <button id="btnQuickLaunchScan" type="button" onclick="launchQuickDropdownSearch(false)"
+            class="flex-1 px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-lg transition whitespace-nowrap">
+            🚀 Buscar nos 18 Portais
+          </button>
+          <button type="button" onclick="launchQuickDropdownSearch(true)" title="Personalizar faixa de ano, preço ($1–$1M) e porto antes de buscar"
+            class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/70 font-semibold text-xs transition whitespace-nowrap">
+            ⚙️ Opções
+          </button>
+        </div>
+      </div>
+    </section>
+
     <!-- GRADE DE VEÍCULOS -->
     <section id="listingsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
     </section>
@@ -553,13 +603,89 @@
       </div>
 
       <form onsubmit="saveWatchlistForm(event)" class="space-y-4 mt-4 text-xs">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div class="sm:col-span-2">
-            <label class="block text-slate-300 font-semibold mb-1">Nome / Título da Pesquisa</label>
-            <input id="wlName" type="text" required placeholder="Ex: Ford Mustang Fastback 1967–1968 (Nationwide)"
-              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+        <!-- BLOCO PRINCIPAL NO TOPO: SELEÇÃO POR DROPDOWN DE MAKE, MODEL, TRIM E ANO (SEM DIGITAR NOME) -->
+        <div class="bg-slate-950/95 border border-amber-500/40 rounded-xl p-4 space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+            <div>
+              <span class="text-slate-100 font-extrabold text-xs">🚗 Seleção Padronizada de Marca & Modelo (Menu Dropdown)</span>
+              <p class="text-[11px] text-slate-400">Escolha na lista oficial para evitar erros de digitação nos 18 portais dos EUA.</p>
+            </div>
+            <span id="wlAutoTitlePreview" class="text-[11px] font-bold text-amber-300 bg-amber-500/15 border border-amber-500/40 px-2.5 py-0.5 rounded-full">
+              Selecione Marca & Modelo
+            </span>
           </div>
 
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- SELETOR DEPENDENTE 1: MARCA PADRONIZADA (MAKE DROPDOWN) -->
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="wlMakeSelect" class="block text-slate-100 font-bold">1. Marca (Make) ▾</label>
+                <span class="text-[10px] text-amber-400 font-mono">Lista Oficial A–Z</span>
+              </div>
+              <select id="wlMakeSelect" onchange="onTaxonomyMakeChange()" required
+                class="w-full bg-slate-900 border border-slate-700 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-semibold focus:border-amber-400 focus:ring-1 focus:ring-amber-400 cursor-pointer">
+                <option value="">-- Selecione a Marca (Make) --</option>
+              </select>
+              <input id="wlMakeCustom" type="text" oninput="onCustomMakeInput()" placeholder="Digite a marca personalizada..."
+                class="w-full bg-slate-900 border border-amber-500/70 rounded-xl px-3 py-2 text-white mt-1.5 hidden" />
+              <input type="hidden" id="wlMake" />
+            </div>
+
+            <!-- SELETOR DEPENDENTE 2: MODELO PADRONIZADO (MODEL DROPDOWN) -->
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="wlModelSelect" class="block text-slate-100 font-bold">2. Modelo (Model) ▾</label>
+                <span class="text-[10px] text-amber-400 font-mono">Modelos da Marca</span>
+              </div>
+              <select id="wlModelSelect" onchange="onTaxonomyModelChange()" disabled required
+                class="w-full bg-slate-900 border border-slate-700 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-semibold focus:border-amber-400 focus:ring-1 focus:ring-amber-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                <option value="">-- Selecione a Marca primeiro --</option>
+              </select>
+              <input id="wlModelCustom" type="text" oninput="onCustomModelInput()" placeholder="Digite o modelo específico..."
+                class="w-full bg-slate-900 border border-amber-500/70 rounded-xl px-3 py-2 text-white mt-1.5 hidden" />
+              <input type="hidden" id="wlModelPrimary" />
+            </div>
+
+            <!-- SELETOR DEPENDENTE 3: VERSÃO / CARROCERIA (TRIM DROPDOWN) -->
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="wlTrimSelect" class="block text-slate-200 font-semibold">3. Versão / Carroceria (Opcional) ▾</label>
+                <span id="wlYearSuggestionBadge" class="text-amber-400 font-mono text-[10px]"></span>
+              </div>
+              <select id="wlTrimSelect" onchange="onTaxonomyTrimSelectChange()" disabled
+                class="w-full bg-slate-900 border border-slate-700 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-medium focus:border-amber-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                <option value="">Todas as versões / carrocerias</option>
+              </select>
+            </div>
+
+            <!-- SELETOR 4: ANOS EM DROPDOWN (1900 – 2026) -->
+            <div>
+              <label class="block text-slate-200 font-semibold mb-1">4. Faixa de Ano (1900 – 2026) ▾</label>
+              <div class="grid grid-cols-2 gap-2">
+                <select id="wlYearMin" onchange="syncAutoWatchlistTitle()" required
+                  class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2.5 text-white font-semibold cursor-pointer">
+                </select>
+                <select id="wlYearMax" onchange="syncAutoWatchlistTitle()" required
+                  class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2.5 text-white font-semibold cursor-pointer">
+                </select>
+              </div>
+            </div>
+
+            <!-- SUGESTÕES RÁPIDAS DE VERSÕES / TRIMS ADICIONAIS -->
+            <div id="wlVariantsBox" class="sm:col-span-2 hidden bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
+              <div class="text-[11px] font-semibold text-slate-300 mb-1.5">💡 Combinar múltiplas versões/carrocerias na busca (clique p/ marcar):</div>
+              <div id="wlVariantPills" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="block text-slate-400 font-medium mb-1">Palavras-Chave Extras Opcionais (preenchido automaticamente pelas versões acima)</label>
+              <input id="wlKeywords" type="text" oninput="syncAutoWatchlistTitle()" placeholder="Opcional — ex: manual, v8, numbers matching..."
+                class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-white" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-slate-300 font-semibold mb-1">👤 Responsável pela Pesquisa</label>
             <select id="wlOwnerPartnerId" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white">
@@ -567,62 +693,15 @@
           </div>
 
           <div>
-            <label class="block text-slate-300 font-semibold mb-1">📋 Referência / Demanda (Opcional)</label>
+            <label class="block text-slate-300 font-semibold mb-1">📋 Referência / Cliente (Opcional)</label>
             <input id="wlClientName" type="text" placeholder="Ex: Pedido #01 / Cliente SP"
               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
           </div>
 
-          <!-- SELETOR DEPENDENTE 1: MARCA PADRONIZADA -->
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label class="block text-slate-200 font-semibold">1. Marca (Make)</label>
-              <span class="text-[10px] text-amber-400 font-mono">1º Nível Taxonomia</span>
-            </div>
-            <select id="wlMakeSelect" onchange="onTaxonomyMakeChange()" required
-              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-white font-medium focus:border-amber-400 focus:ring-1 focus:ring-amber-400">
-              <option value="">-- Carregando Marcas... --</option>
-            </select>
-            <input id="wlMakeCustom" type="text" oninput="onCustomMakeInput()" placeholder="Digite a marca personalizada..."
-              class="w-full bg-slate-950 border border-amber-500/70 rounded-xl px-3 py-2 text-white mt-1.5 hidden" />
-            <input type="hidden" id="wlMake" />
-          </div>
-
-          <!-- SELETOR DEPENDENTE 2: MODELO VÁLIDO CARREGADO DINAMICAMENTE -->
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label class="block text-slate-200 font-semibold">2. Modelo Válido (Model)</label>
-              <span class="text-[10px] text-amber-400 font-mono">2º Nível Dependente</span>
-            </div>
-            <select id="wlModelSelect" onchange="onTaxonomyModelChange()" disabled required
-              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-white font-medium focus:border-amber-400 focus:ring-1 focus:ring-amber-400 disabled:opacity-40 disabled:cursor-not-allowed">
-              <option value="">-- Selecione uma marca primeiro --</option>
-            </select>
-            <input id="wlModelCustom" type="text" oninput="onCustomModelInput()" placeholder="Digite o modelo específico..."
-              class="w-full bg-slate-950 border border-amber-500/70 rounded-xl px-3 py-2 text-white mt-1.5 hidden" />
-            <input type="hidden" id="wlModelPrimary" />
-          </div>
-
-          <!-- SUGESTÕES RÁPIDAS DE VERSÕES / TRIMS SUGERIDOS -->
-          <div id="wlVariantsBox" class="sm:col-span-2 hidden bg-slate-900/90 border border-slate-700/80 rounded-xl p-3">
-            <div class="flex items-center justify-between mb-1.5">
-              <span class="text-[11px] font-bold text-slate-200">💡 3. Versões & Trims Sugeridos (clique para alternar nas palavras-chave):</span>
-              <span id="wlYearSuggestionBadge" class="text-amber-400 font-mono text-[10px] bg-amber-950/60 border border-amber-600/40 px-2 py-0.5 rounded-full"></span>
-            </div>
-            <div id="wlVariantPills" class="flex flex-wrap gap-1.5"></div>
-          </div>
-
           <div class="sm:col-span-2">
-            <label class="block text-slate-300 font-semibold mb-1">Palavras-Chave / Carroceria / Variantes (separadas por vírgula)</label>
-            <input id="wlKeywords" type="text" placeholder="Ex: fastback, gt, convertible, coupe, manual..."
-              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
-          </div>
-
-          <div class="sm:col-span-2">
-            <label class="block text-slate-300 font-semibold mb-1">4. Ano Mínimo e Máximo (1900 – 2026)</label>
-            <div class="grid grid-cols-2 gap-2">
-              <input id="wlYearMin" type="number" required min="1900" max="2026" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" placeholder="Ano inicial" />
-              <input id="wlYearMax" type="number" required min="1900" max="2026" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" placeholder="Ano final" />
-            </div>
+            <label class="block text-slate-400 font-medium mb-1">Título da Pesquisa (gerado automaticamente a partir da Marca e Modelo)</label>
+            <input id="wlName" type="text" oninput="wlTitleManuallyEdited = true" placeholder="Gerado automaticamente ao escolher Marca & Modelo..."
+              class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200" />
           </div>
 
           <!-- SLIDER DE PREÇO ALVO ($1 A $1.000.000 USD) -->
@@ -1065,6 +1144,7 @@
     let currentTierFilter = 'all';
     let currentSourceFilter = 'all';
     let isCreatingWatchlist = false;
+    let wlTitleManuallyEdited = false;
     let currentListings = [];
     let activeCalcListing = null;
     let searchTimer = null;
@@ -1844,6 +1924,46 @@
     // =====================================================================
     // TAXONOMIA, SELETORES DEPENDENTES & ENGENHARIA REVERSA DOS 18 PORTAIS
     // =====================================================================
+    function initYearDropdowns() {
+      const yMinEl = document.getElementById('wlYearMin');
+      const yMaxEl = document.getElementById('wlYearMax');
+      if (!yMinEl || !yMaxEl || yMinEl.options.length > 0) return;
+      const optsAsc = [];
+      const optsDesc = [];
+      for (let y = 1900; y <= 2026; y++) {
+        optsAsc.push(`<option value="${y}">${y}</option>`);
+      }
+      for (let y = 2026; y >= 1900; y--) {
+        optsDesc.push(`<option value="${y}">${y}</option>`);
+      }
+      yMinEl.innerHTML = optsAsc.join('');
+      yMaxEl.innerHTML = optsDesc.join('');
+      yMinEl.value = '1960';
+      yMaxEl.value = '1970';
+    }
+
+    function syncAutoWatchlistTitle() {
+      const makeVal = (document.getElementById('wlMake')?.value || '').trim();
+      const modelVal = (document.getElementById('wlModelPrimary')?.value || '').trim();
+      const trimSel = document.getElementById('wlTrimSelect');
+      const trimVal = trimSel && trimSel.value ? trimSel.value.trim() : '';
+      const ymin = document.getElementById('wlYearMin')?.value || '1960';
+      const ymax = document.getElementById('wlYearMax')?.value || '1970';
+      const previewEl = document.getElementById('wlAutoTitlePreview');
+      const nameInput = document.getElementById('wlName');
+
+      if (!makeVal || !modelVal) {
+        if (previewEl) previewEl.textContent = makeVal ? `${makeVal} • Escolha o Modelo` : 'Selecione Marca & Modelo';
+        return;
+      }
+      const yrPart = ymin === ymax ? `${ymin}` : `${ymin}–${ymax}`;
+      const autoTitle = `${makeVal} ${modelVal}${trimVal ? ' ' + trimVal : ''} (${yrPart})`;
+      if (previewEl) previewEl.textContent = `✓ ${autoTitle}`;
+      if (nameInput && !wlTitleManuallyEdited) {
+        nameInput.value = autoTitle;
+      }
+    }
+
     async function loadTaxonomy() {
       try {
         const [resTax, resPortals] = await Promise.all([
@@ -1854,6 +1974,7 @@
           const d = await resTax.json();
           taxonomyMakes = d.makes || [];
           populateMakeDropdown();
+          populateQuickMakeDropdown();
         }
         if (resPortals.ok) {
           const dp = await resPortals.json();
@@ -1865,12 +1986,151 @@
       }
     }
 
+    function populateQuickMakeDropdown() {
+      const qMake = document.getElementById('quickMakeSelect');
+      const badge = document.getElementById('quickCatalogCountBadge');
+      if (badge && taxonomyMakes.length > 0) {
+        const totalModels = taxonomyMakes.reduce((acc, m) => acc + ((m.models && m.models.length) || 0), 0);
+        badge.textContent = `${taxonomyMakes.length} Marcas • ${totalModels} Modelos Padronizados`;
+      }
+      if (!qMake) return;
+      const prevVal = qMake.value;
+      qMake.innerHTML = '<option value="">-- Selecione a Marca (Make) --</option>' +
+        taxonomyMakes.map(m => `<option value="${escapeHtml(m.canonical_name)}">${escapeHtml(m.canonical_name)} (${escapeHtml(m.country)})</option>`).join('');
+      if (prevVal) qMake.value = prevVal;
+    }
+
+    function onQuickMakeChange() {
+      const qMake = document.getElementById('quickMakeSelect');
+      const qModel = document.getElementById('quickModelSelect');
+      const qTrim = document.getElementById('quickTrimSelect');
+      if (!qMake || !qModel || !qTrim) return;
+      const makeVal = qMake.value;
+      if (!makeVal) {
+        qModel.disabled = true;
+        qModel.innerHTML = '<option value="">-- Escolha a Marca primeiro --</option>';
+        qTrim.disabled = true;
+        qTrim.innerHTML = '<option value="">Todas as versões do modelo</option>';
+        return;
+      }
+      const makeObj = taxonomyMakes.find(m => m.canonical_name.toLowerCase() === makeVal.toLowerCase());
+      const models = (makeObj && makeObj.models) ? makeObj.models : [];
+      qModel.disabled = false;
+      qModel.innerHTML = '<option value="">-- Selecione o Modelo (Model) --</option>' +
+        models.map(m => `<option value="${escapeHtml(m.canonical_name)}">${escapeHtml(m.canonical_name)} (${escapeHtml(m.year_min_typical)}–${escapeHtml(m.year_max_typical)})</option>`).join('');
+      qTrim.disabled = true;
+      qTrim.innerHTML = '<option value="">Todas as versões do modelo</option>';
+    }
+
+    function onQuickModelChange() {
+      const qMake = document.getElementById('quickMakeSelect');
+      const qModel = document.getElementById('quickModelSelect');
+      const qTrim = document.getElementById('quickTrimSelect');
+      if (!qMake || !qModel || !qTrim) return;
+      const makeObj = taxonomyMakes.find(m => m.canonical_name.toLowerCase() === qMake.value.toLowerCase());
+      const modelObj = makeObj ? (makeObj.models || []).find(m => m.canonical_name.toLowerCase() === qModel.value.toLowerCase()) : null;
+      const variants = (modelObj && modelObj.common_variants) ? modelObj.common_variants : [];
+      if (variants.length > 0) {
+        qTrim.disabled = false;
+        qTrim.innerHTML = '<option value="">Todas as versões do modelo</option>' +
+          variants.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+      } else {
+        qTrim.disabled = true;
+        qTrim.innerHTML = '<option value="">Todas as versões do modelo</option>';
+      }
+    }
+
+    async function launchQuickDropdownSearch(openOptionsModal = false) {
+      if (!authToken) authToken = localStorage.getItem('cch_token') || '';
+      if (!authToken || !currentPartner) {
+        showLoginModal();
+        showToast('Faça login para buscar veículos nos 18 portais dos EUA.');
+        return;
+      }
+      const makeVal = (document.getElementById('quickMakeSelect')?.value || '').trim();
+      const modelVal = (document.getElementById('quickModelSelect')?.value || '').trim();
+      const trimVal = (document.getElementById('quickTrimSelect')?.value || '').trim();
+
+      if (!makeVal) {
+        showToast('Selecione primeiro uma Marca (Make) no menu dropdown.');
+        document.getElementById('quickMakeSelect')?.focus();
+        return;
+      }
+      if (!modelVal) {
+        showToast('Selecione o Modelo (Model) no menu dropdown.');
+        document.getElementById('quickModelSelect')?.focus();
+        return;
+      }
+
+      if (openOptionsModal) {
+        await openWatchlistModal(true, { make: makeVal, model: modelVal, trim: trimVal });
+        return;
+      }
+
+      const makeObj = taxonomyMakes.find(m => m.canonical_name.toLowerCase() === makeVal.toLowerCase());
+      const modelObj = makeObj ? (makeObj.models || []).find(m => m.canonical_name.toLowerCase() === modelVal.toLowerCase()) : null;
+      const ymin = (modelObj && modelObj.year_min_typical) ? modelObj.year_min_typical : 1955;
+      const ymax = (modelObj && modelObj.year_max_typical) ? modelObj.year_max_typical : 1985;
+      const yrPart = ymin === ymax ? `${ymin}` : `${ymin}–${ymax}`;
+      const autoName = `${makeVal} ${modelVal}${trimVal ? ' ' + trimVal : ''} (${yrPart})`;
+
+      const btn = document.getElementById('btnQuickLaunchScan');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Criando & Varrendo...';
+      }
+      try {
+        const payload = {
+          name: autoName,
+          client_name: '',
+          owner_partner_id: currentPartner ? currentPartner.id : 1,
+          make: makeVal,
+          model_primary: modelVal,
+          related_keywords: trimVal,
+          year_min: ymin,
+          year_max: ymax,
+          price_min: 1,
+          price_max: 1000000,
+          search_scope: 'nationwide',
+          target_city: 'Deerfield Beach',
+          target_state: 'FL',
+          target_zip: '33441',
+          schedule_mode: 'times_per_day',
+          runs_per_day: 3,
+          fixed_hours: '08:00,14:00,20:00',
+          notify_target: 'owner',
+          notify_only_new_interesting: 1,
+          min_alert_score: 55,
+          sources: ALL_18_SOURCES,
+          auto_notify_email: 1,
+          auto_notify_whatsapp: 0,
+          is_active: 1
+        };
+        const res = await fetch('/api/watchlists', { method: 'POST', headers: apiHeaders(), body: JSON.stringify(payload) });
+        const saved = await res.json();
+        if (res.ok && saved.id) {
+          activeWatchlistId = saved.id;
+          await loadDashboard();
+          await triggerScanNow();
+        } else {
+          showToast(saved.detail || 'Erro ao criar pesquisa.');
+        }
+      } catch (err) {
+        showToast('Erro de comunicação: ' + err.message);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '🚀 Buscar nos 18 Portais';
+        }
+      }
+    }
+
     function populateMakeDropdown(selectedMake = '') {
       const sel = document.getElementById('wlMakeSelect');
       if (!sel) return;
-      sel.innerHTML = '<option value="">-- Selecione uma Marca Padronizada --</option>' +
+      sel.innerHTML = '<option value="">-- Selecione a Marca (Make) --</option>' +
         taxonomyMakes.map(m => `<option value="${escapeHtml(m.canonical_name)}">${escapeHtml(m.canonical_name)} (${escapeHtml(m.country)})</option>`).join('') +
-        '<option value="__custom__">➕ [ Outro / Digitar Marca Personalizada... ]</option>';
+        '<option value="__custom__">➕ [ Outra Marca Não Listada... ]</option>';
       if (selectedMake) {
         const found = taxonomyMakes.find(m => m.canonical_name.toLowerCase() === selectedMake.toLowerCase());
         if (found) {
@@ -1886,6 +2146,15 @@
       }
     }
 
+    function findMatchingModelInMake(models, targetModel) {
+      const tLow = String(targetModel || '').trim().toLowerCase();
+      if (!tLow) return null;
+      let found = models.find(m => m.canonical_name.toLowerCase() === tLow);
+      if (found) return found;
+      found = models.find(m => m.canonical_name.toLowerCase().split('/').map(s => s.trim()).includes(tLow));
+      return found || null;
+    }
+
     function onTaxonomyMakeChange(targetModel = '') {
       clearConsistencyError();
       const sel = document.getElementById('wlMakeSelect');
@@ -1894,6 +2163,7 @@
       const modelSel = document.getElementById('wlModelSelect');
       const modelCustom = document.getElementById('wlModelCustom');
       const hiddenModel = document.getElementById('wlModelPrimary');
+      const trimSel = document.getElementById('wlTrimSelect');
       const variantsBox = document.getElementById('wlVariantsBox');
 
       const val = sel.value;
@@ -1906,7 +2176,12 @@
         modelSel.value = '__custom__';
         modelCustom.classList.remove('hidden');
         hiddenModel.value = modelCustom.value.trim();
+        if (trimSel) {
+          trimSel.disabled = true;
+          trimSel.innerHTML = '<option value="">Todas as versões / carrocerias</option>';
+        }
         variantsBox.classList.add('hidden');
+        syncAutoWatchlistTitle();
         return;
       }
 
@@ -1914,10 +2189,15 @@
       if (!val) {
         hiddenMake.value = '';
         modelSel.disabled = true;
-        modelSel.innerHTML = '<option value="">-- Selecione uma marca primeiro --</option>';
+        modelSel.innerHTML = '<option value="">-- Selecione a Marca primeiro --</option>';
         modelCustom.classList.add('hidden');
         hiddenModel.value = '';
+        if (trimSel) {
+          trimSel.disabled = true;
+          trimSel.innerHTML = '<option value="">Todas as versões / carrocerias</option>';
+        }
         variantsBox.classList.add('hidden');
+        syncAutoWatchlistTitle();
         return;
       }
 
@@ -1926,12 +2206,12 @@
       const models = (makeObj && makeObj.models) ? makeObj.models : [];
 
       modelSel.disabled = false;
-      modelSel.innerHTML = '<option value="">-- Selecione um Modelo Válido --</option>' +
+      modelSel.innerHTML = '<option value="">-- Selecione o Modelo (Model) --</option>' +
         models.map(m => `<option value="${escapeHtml(m.canonical_name)}">${escapeHtml(m.canonical_name)} (${escapeHtml(m.year_min_typical)}–${escapeHtml(m.year_max_typical)})</option>`).join('') +
-        '<option value="__custom__">➕ [ Outro / Digitar Modelo Personalizado... ]</option>';
+        '<option value="__custom__">➕ [ Outro Modelo Não Listado... ]</option>';
 
       if (targetModel) {
-        const foundMod = models.find(m => m.canonical_name.toLowerCase() === targetModel.toLowerCase());
+        const foundMod = findMatchingModelInMake(models, targetModel);
         if (foundMod) {
           modelSel.value = foundMod.canonical_name;
           modelCustom.classList.add('hidden');
@@ -1942,21 +2222,33 @@
           modelCustom.classList.remove('hidden');
           modelCustom.value = targetModel;
           hiddenModel.value = targetModel;
+          if (trimSel) {
+            trimSel.disabled = true;
+            trimSel.innerHTML = '<option value="">Todas as versões / carrocerias</option>';
+          }
           variantsBox.classList.add('hidden');
+          syncAutoWatchlistTitle();
         }
       } else {
         modelCustom.classList.add('hidden');
         hiddenModel.value = '';
+        if (trimSel) {
+          trimSel.disabled = true;
+          trimSel.innerHTML = '<option value="">Todas as versões / carrocerias</option>';
+        }
         variantsBox.classList.add('hidden');
+        syncAutoWatchlistTitle();
       }
     }
 
     function onTaxonomyModelChange() {
       clearConsistencyError();
+      initYearDropdowns();
       const makeSel = document.getElementById('wlMakeSelect');
       const modelSel = document.getElementById('wlModelSelect');
       const modelCustom = document.getElementById('wlModelCustom');
       const hiddenModel = document.getElementById('wlModelPrimary');
+      const trimSel = document.getElementById('wlTrimSelect');
       const variantsBox = document.getElementById('wlVariantsBox');
       const yearBadge = document.getElementById('wlYearSuggestionBadge');
 
@@ -1965,14 +2257,24 @@
         modelCustom.classList.remove('hidden');
         modelCustom.focus();
         hiddenModel.value = modelCustom.value.trim();
+        if (trimSel) {
+          trimSel.disabled = true;
+          trimSel.innerHTML = '<option value="">Todas as versões / carrocerias</option>';
+        }
         variantsBox.classList.add('hidden');
+        syncAutoWatchlistTitle();
         return;
       }
 
       modelCustom.classList.add('hidden');
       if (!val) {
         hiddenModel.value = '';
+        if (trimSel) {
+          trimSel.disabled = true;
+          trimSel.innerHTML = '<option value="">Todas as versões / carrocerias</option>';
+        }
         variantsBox.classList.add('hidden');
+        syncAutoWatchlistTitle();
         return;
       }
 
@@ -1983,21 +2285,24 @@
 
       if (modelObj) {
         if (modelObj.year_min_typical && modelObj.year_max_typical) {
-          document.getElementById('wlYearMin').value = modelObj.year_min_typical;
-          document.getElementById('wlYearMax').value = modelObj.year_max_typical;
-          yearBadge.textContent = `Época de Ouro: ${modelObj.year_min_typical}–${modelObj.year_max_typical}`;
+          document.getElementById('wlYearMin').value = String(modelObj.year_min_typical);
+          document.getElementById('wlYearMax').value = String(modelObj.year_max_typical);
+          yearBadge.textContent = `Era: ${modelObj.year_min_typical}–${modelObj.year_max_typical}`;
         } else {
           yearBadge.textContent = '';
         }
 
-        if (isCreatingWatchlist) {
-          const currentTitle = document.getElementById('wlName').value.trim();
-          if (!currentTitle || currentTitle.startsWith(makeSel.value)) {
-            document.getElementById('wlName').value = `${makeObj.canonical_name} ${modelObj.canonical_name} ${modelObj.year_min_typical}–${modelObj.year_max_typical}`;
+        const variants = modelObj.common_variants || [];
+        if (trimSel) {
+          if (variants.length > 0) {
+            trimSel.disabled = false;
+            trimSel.innerHTML = '<option value="">Todas as versões / carrocerias</option>' +
+              variants.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+          } else {
+            trimSel.disabled = true;
+            trimSel.innerHTML = '<option value="">Todas as versões / carrocerias</option>';
           }
         }
-
-        const variants = modelObj.common_variants || [];
         if (variants.length > 0) {
           variantsBox.classList.remove('hidden');
           renderVariantPills(variants);
@@ -2005,8 +2310,33 @@
           variantsBox.classList.add('hidden');
         }
       } else {
+        if (trimSel) {
+          trimSel.disabled = true;
+          trimSel.innerHTML = '<option value="">Todas as versões / carrocerias</option>';
+        }
         variantsBox.classList.add('hidden');
       }
+      syncAutoWatchlistTitle();
+    }
+
+    function onTaxonomyTrimSelectChange() {
+      const trimSel = document.getElementById('wlTrimSelect');
+      const kwInput = document.getElementById('wlKeywords');
+      if (!trimSel || !kwInput) return;
+      const chosen = trimSel.value.trim();
+      if (chosen) {
+        let currentKws = kwInput.value.split(',').map(s => s.trim()).filter(Boolean);
+        if (!currentKws.some(k => k.toLowerCase() === chosen.toLowerCase())) {
+          currentKws.unshift(chosen);
+          kwInput.value = currentKws.join(', ');
+        }
+      }
+      const makeObj = taxonomyMakes.find(m => m.canonical_name.toLowerCase() === document.getElementById('wlMakeSelect').value.toLowerCase());
+      const modelObj = makeObj ? (makeObj.models || []).find(m => m.canonical_name.toLowerCase() === document.getElementById('wlModelSelect').value.toLowerCase()) : null;
+      if (modelObj && modelObj.common_variants) {
+        renderVariantPills(modelObj.common_variants);
+      }
+      syncAutoWatchlistTitle();
     }
 
     function renderVariantPills(variants) {
@@ -2044,13 +2374,16 @@
       if (modelObj && modelObj.common_variants) {
         renderVariantPills(modelObj.common_variants);
       }
+      syncAutoWatchlistTitle();
     }
 
     function onCustomMakeInput() {
       document.getElementById('wlMake').value = document.getElementById('wlMakeCustom').value.trim();
+      syncAutoWatchlistTitle();
     }
     function onCustomModelInput() {
       document.getElementById('wlModelPrimary').value = document.getElementById('wlModelCustom').value.trim();
+      syncAutoWatchlistTitle();
     }
 
     function showConsistencyError(msg) {
@@ -2227,16 +2560,19 @@
       };
       const p = presets[key];
       if (!p) return;
+      initYearDropdowns();
+      wlTitleManuallyEdited = true;
       document.getElementById('wlName').value = p.name;
       populateMakeDropdown(p.make);
       onTaxonomyMakeChange(p.model);
       document.getElementById('wlKeywords').value = p.kw;
-      document.getElementById('wlYearMin').value = p.ymin;
-      document.getElementById('wlYearMax').value = p.ymax;
+      document.getElementById('wlYearMin').value = String(p.ymin);
+      document.getElementById('wlYearMax').value = String(p.ymax);
       setWlPricePreset(p.pmin, p.pmax);
+      syncAutoWatchlistTitle();
     }
 
-    function openWatchlistModal(createNew) {
+    async function openWatchlistModal(createNew, prefill = null) {
       if (!authToken) {
         authToken = localStorage.getItem('cch_token') || '';
       }
@@ -2245,22 +2581,38 @@
         showToast('Faça login com seu usuário para criar ou editar pesquisas.');
         return;
       }
+      initYearDropdowns();
+      if (taxonomyMakes.length === 0) {
+        await loadTaxonomy();
+      }
       isCreatingWatchlist = createNew;
+      wlTitleManuallyEdited = !createNew;
       clearConsistencyError();
       const ownerSel = document.getElementById('wlOwnerPartnerId');
       ownerSel.innerHTML = allPartners.map(p => `<option value="${Number(p.id)}">${escapeHtml(p.name)} (${escapeHtml(p.role)})</option>`).join('');
 
       const delBtn = document.getElementById('btnDeleteWatchlist');
       if (createNew) {
-        document.getElementById('wlModalTitle').textContent = 'Nova Pesquisa Nationwide & Leilões';
+        document.getElementById('wlModalTitle').textContent = 'Nova Pesquisa por Marca & Modelo';
         delBtn.classList.add('hidden');
         document.getElementById('wlName').value = '';
         document.getElementById('wlClientName').value = '';
-        populateMakeDropdown('');
-        onTaxonomyMakeChange('');
         document.getElementById('wlKeywords').value = '';
-        document.getElementById('wlYearMin').value = 1960;
-        document.getElementById('wlYearMax').value = 1970;
+        document.getElementById('wlYearMin').value = '1960';
+        document.getElementById('wlYearMax').value = '1970';
+        if (prefill && prefill.make) {
+          populateMakeDropdown(prefill.make);
+          onTaxonomyMakeChange(prefill.model || '');
+          if (prefill.trim) {
+            const trimSel = document.getElementById('wlTrimSelect');
+            if (trimSel) trimSel.value = prefill.trim;
+            document.getElementById('wlKeywords').value = prefill.trim;
+          }
+          syncAutoWatchlistTitle();
+        } else {
+          populateMakeDropdown('');
+          onTaxonomyMakeChange('');
+        }
         setWlPricePreset(15000, 75000);
         setWlSearchScope('nationwide');
         document.getElementById('wlCity').value = 'Deerfield Beach';
@@ -2281,11 +2633,12 @@
         delBtn.classList.remove('hidden');
         document.getElementById('wlName').value = wl.name || '';
         document.getElementById('wlClientName').value = wl.client_name || '';
+        document.getElementById('wlKeywords').value = wl.related_keywords || '';
         populateMakeDropdown(wl.make || '');
         onTaxonomyMakeChange(wl.model_primary || '');
-        document.getElementById('wlKeywords').value = wl.related_keywords || '';
-        document.getElementById('wlYearMin').value = wl.year_min || 1960;
-        document.getElementById('wlYearMax').value = wl.year_max || 1970;
+        document.getElementById('wlYearMin').value = String(wl.year_min || 1960);
+        document.getElementById('wlYearMax').value = String(wl.year_max || 1970);
+        syncAutoWatchlistTitle();
         setWlPricePreset(
           Math.max(PRICE_MIN_LIMIT, wl.price_min || 1),
           Math.min(PRICE_MAX_LIMIT, wl.price_max || 100000)
@@ -2946,6 +3299,7 @@
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
+      initYearDropdowns();
       syncDashPriceUI();
       const authed = await checkAuthOnLoad();
       if (authed) {
