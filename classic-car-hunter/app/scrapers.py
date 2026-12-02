@@ -154,6 +154,7 @@ def score_and_classify_listing(
     y_max = int(watchlist.get("year_max", 1960))
     search_scope = (watchlist.get("search_scope") or "nationwide").strip().lower()
     primary_kw = (watchlist.get("model_primary") or "Eureka").strip().lower()
+    primary_tokens = [p.strip() for p in primary_kw.split("/") if p.strip()] or [primary_kw]
     related_kws = [
         k.strip().lower()
         for k in (watchlist.get("related_keywords") or "").split(",")
@@ -215,7 +216,7 @@ def score_and_classify_listing(
     item["price_status"] = price_status
 
     # 3. Vehicle Match Tier
-    has_primary = bool(primary_kw and primary_kw in full_text)
+    has_primary = bool(primary_tokens and any(tok in full_text for tok in primary_tokens))
     is_hearse_watchlist = any(k in (primary_kw + " " + " ".join(related_kws)) for k in ("eureka", "hearse", "ambulance", "funeral", "miller"))
     kw_pool = related_kws if related_kws else (COACHBUILT_KEYWORDS if is_hearse_watchlist else [])
     matched_related = [kw for kw in kw_pool if kw in full_text]
@@ -1110,9 +1111,18 @@ def scrape_bringatrailer(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
     )
 
 
+def _clean_us_model_query(watchlist: dict[str, Any], portal_id: str) -> tuple[str, str]:
+    """Return (make_query, model_query) resolved via taxonomy without slash-aliases."""
+    slugs = resolve_portal_slugs(watchlist.get("make") or "", watchlist.get("model_primary") or "")
+    mk = slugs["make"].get(portal_id) or (watchlist.get("make") or "").strip()
+    md = slugs["model"].get(portal_id) or (watchlist.get("model_primary") or "").split("/")[0].strip()
+    if "/" in md:
+        md = md.split("/")[0].strip()
+    return mk, md
+
+
 def scrape_classiccom(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
-    make = (watchlist.get("make") or "").strip()
-    model = (watchlist.get("model_primary") or "").strip()
+    make, model = _clean_us_model_query(watchlist, "classiccom")
     y_min = int(watchlist.get("year_min", 1960))
     q = quote_plus(f"{y_min} {make} {model}".strip())
     return _scrape_generic_portal(
@@ -1126,8 +1136,7 @@ def scrape_classiccom(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def scrape_carscom(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
-    make = (watchlist.get("make") or "").strip().lower()
-    model = (watchlist.get("model_primary") or "").strip().lower()
+    make, model = _clean_us_model_query(watchlist, "carscom")
     y_min = int(watchlist.get("year_min", 1960))
     y_max = int(watchlist.get("year_max", 1970))
     p_min = max(1, int(watchlist.get("price_min", 1)))
@@ -1150,8 +1159,7 @@ def scrape_carscom(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def scrape_cargurus(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
-    make = (watchlist.get("make") or "").strip()
-    model = (watchlist.get("model_primary") or "").strip()
+    make, model = _clean_us_model_query(watchlist, "cargurus")
     y_min = int(watchlist.get("year_min", 1960))
     y_max = int(watchlist.get("year_max", 1970))
     p_min = max(1, int(watchlist.get("price_min", 1)))
@@ -1174,8 +1182,7 @@ def scrape_cargurus(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def scrape_streetside(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
-    make = (watchlist.get("make") or "").strip()
-    model = (watchlist.get("model_primary") or "").strip()
+    make, model = _clean_us_model_query(watchlist, "streetside")
     q = quote_plus(f"{make} {model}".strip())
     return _scrape_generic_portal(
         watchlist,
@@ -1188,8 +1195,7 @@ def scrape_streetside(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def scrape_carsandbids(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
-    make = (watchlist.get("make") or "").strip()
-    model = (watchlist.get("model_primary") or "").strip()
+    make, model = _clean_us_model_query(watchlist, "carsandbids")
     q = quote_plus(f"{make} {model}".strip())
     return _scrape_generic_portal(
         watchlist,
@@ -1207,8 +1213,7 @@ def scrape_carsandbids(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
 #    BONHAMS, HAGERTY MARKETPLACE, PCARMARKET, COPART, IAAI)
 # =====================================================================
 def scrape_mecum(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
-    make = (watchlist.get("make") or "").strip()
-    model = (watchlist.get("model_primary") or "").strip()
+    make, model = _clean_us_model_query(watchlist, "mecum")
     y_min = int(watchlist.get("year_min", 1960))
     q = quote_plus(f"{y_min} {make} {model}".strip())
     q_broad = quote_plus(f"{make} {model}".strip())
@@ -1227,8 +1232,7 @@ def scrape_mecum(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def scrape_barrettjackson(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
-    make = (watchlist.get("make") or "").strip()
-    model = (watchlist.get("model_primary") or "").strip()
+    make, model = _clean_us_model_query(watchlist, "barrettjackson")
     y_min = int(watchlist.get("year_min", 1960))
     q = quote_plus(f"{y_min} {make} {model}".strip())
     return _scrape_generic_portal(
@@ -1246,8 +1250,7 @@ def scrape_barrettjackson(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def scrape_rmsothebys(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
-    make = (watchlist.get("make") or "").strip()
-    model = (watchlist.get("model_primary") or "").strip()
+    make, model = _clean_us_model_query(watchlist, "rmsothebys")
     y_min = int(watchlist.get("year_min", 1960))
     q = quote_plus(f"{y_min} {make} {model}".strip())
     return _scrape_generic_portal(
@@ -1262,8 +1265,7 @@ def scrape_rmsothebys(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def scrape_bonhams(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
-    make = (watchlist.get("make") or "").strip()
-    model = (watchlist.get("model_primary") or "").strip()
+    make, model = _clean_us_model_query(watchlist, "bonhams")
     y_min = int(watchlist.get("year_min", 1960))
     q = quote_plus(f"{y_min} {make} {model}".strip())
     return _scrape_generic_portal(
@@ -1278,8 +1280,7 @@ def scrape_bonhams(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def scrape_hagerty(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
-    make = (watchlist.get("make") or "").strip()
-    model = (watchlist.get("model_primary") or "").strip()
+    make, model = _clean_us_model_query(watchlist, "hagerty")
     y_min = int(watchlist.get("year_min", 1960))
     q = quote_plus(f"{y_min} {make} {model}".strip())
     return _scrape_generic_portal(
@@ -1297,8 +1298,7 @@ def scrape_hagerty(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def scrape_pcarmarket(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
-    make = (watchlist.get("make") or "").strip()
-    model = (watchlist.get("model_primary") or "").strip()
+    make, model = _clean_us_model_query(watchlist, "pcarmarket")
     q = quote_plus(f"{make} {model}".strip())
     return _scrape_generic_portal(
         watchlist,
@@ -1312,10 +1312,8 @@ def scrape_pcarmarket(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def scrape_copart(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
-    slugs = resolve_portal_slugs(watchlist.get("make") or "", watchlist.get("model_primary") or "")
-    make = (watchlist.get("make") or "").strip()
-    make_slug = slugs["make"]["copart"]
-    model = (watchlist.get("model_primary") or "").strip()
+    make, model = _clean_us_model_query(watchlist, "copart")
+    make_slug = resolve_portal_slugs(make, model)["make"]["hemmings"]
     y_min = int(watchlist.get("year_min", 1960))
     q = quote_plus(f"{y_min} {make} {model}".strip())
     return _scrape_generic_portal(
@@ -1333,8 +1331,7 @@ def scrape_copart(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def scrape_iaai(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
-    make = (watchlist.get("make") or "").strip()
-    model = (watchlist.get("model_primary") or "").strip()
+    make, model = _clean_us_model_query(watchlist, "iaai")
     y_min = int(watchlist.get("year_min", 1960))
     q = quote_plus(f"{y_min} {make} {model}".strip())
     return _scrape_generic_portal(

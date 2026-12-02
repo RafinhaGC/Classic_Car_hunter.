@@ -77,6 +77,7 @@ INTERNAL_MIGRATION_KEYS = {
     "v4_taxonomy_seeded",
     "v5_taxonomy_10portals_seeded",
     "v6_taxonomy_18portals_seeded",
+    "v7_expanded_taxonomy_seeded",
     "initial_watchlist_seeded",
     "whatsapp_provider",
     "whatsapp_api_url",
@@ -387,10 +388,15 @@ def init_db() -> None:
             "UPDATE watchlists SET price_max = 1000000 WHERE price_max > 1000000"
         )
 
-        # Seed/refresh standardized taxonomy and 18-portal filter rules
-        v6_tax = conn.execute("SELECT value_json FROM system_settings WHERE key = 'v6_taxonomy_18portals_seeded'").fetchone()
+        # Seed/refresh standardized taxonomy (56+ makes & 300+ models) and 18-portal filter rules
+        v7_tax = conn.execute("SELECT value_json FROM system_settings WHERE key = 'v7_expanded_taxonomy_seeded'").fetchone()
         portal_cnt = conn.execute("SELECT COUNT(*) AS cnt FROM portal_filter_rules").fetchone()["cnt"]
-        if not v6_tax or conn.execute("SELECT COUNT(*) AS cnt FROM taxonomy_makes").fetchone()["cnt"] == 0 or portal_cnt < len(PORTAL_RULES):
+        makes_cnt = conn.execute("SELECT COUNT(*) AS cnt FROM taxonomy_makes").fetchone()["cnt"]
+        expected_models = sum(len(m.get("models", [])) for m in CANONICAL_MAKES)
+        models_cnt = conn.execute("SELECT COUNT(*) AS cnt FROM taxonomy_models").fetchone()["cnt"]
+        if not v7_tax or makes_cnt < len(CANONICAL_MAKES) or models_cnt < expected_models or portal_cnt < len(PORTAL_RULES):
+            conn.execute("DELETE FROM taxonomy_models")
+            conn.execute("DELETE FROM taxonomy_makes")
             for m in CANONICAL_MAKES:
                 conn.execute(
                     """
@@ -459,6 +465,10 @@ def init_db() -> None:
                 )
             conn.execute(
                 "INSERT OR REPLACE INTO system_settings (key, value_json, updated_at) VALUES ('v6_taxonomy_18portals_seeded', 'true', ?)",
+                (now,),
+            )
+            conn.execute(
+                "INSERT OR REPLACE INTO system_settings (key, value_json, updated_at) VALUES ('v7_expanded_taxonomy_seeded', 'true', ?)",
                 (now,),
             )
     conn.close()
@@ -724,7 +734,7 @@ def get_taxonomy_tree(conn: Optional[sqlite3.Connection] = None) -> list[dict[st
                 mk_dict["portal_slugs"] = {}
             mk_dict["models"] = models_by_make.get(mk_dict["id"], [])
             result.append(mk_dict)
-        return result
+        return result if result else list(CANONICAL_MAKES)
     finally:
         if close_after:
             conn.close()
