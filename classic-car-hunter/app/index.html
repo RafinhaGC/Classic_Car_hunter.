@@ -90,6 +90,68 @@
     @media (min-width: 768px) and (max-width: 1023px) {
       #toast { bottom: calc(88px + env(safe-area-inset-bottom)) !important; }
     }
+
+    /* Slider duplo de preço ($1 – $1.000.000 USD) em Azul & Prata Ford */
+    .dual-range-wrap {
+      position: relative;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      user-select: none;
+    }
+    .dual-range-track {
+      position: absolute;
+      left: 0; right: 0;
+      height: 7px;
+      border-radius: 9999px;
+      background: #0c2050;
+      border: 1px solid rgba(196, 204, 217, 0.28);
+    }
+    .dual-range-fill {
+      position: absolute;
+      height: 7px;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #1f64d6 0%, #5b9bf5 100%);
+      pointer-events: none;
+    }
+    .dual-range-input {
+      position: absolute;
+      left: 0; width: 100%;
+      height: 7px !important;
+      min-height: 0 !important;
+      background: none !important;
+      pointer-events: none;
+      -webkit-appearance: none;
+      appearance: none;
+      margin: 0;
+      padding: 0;
+    }
+    .dual-range-input::-webkit-slider-thumb {
+      pointer-events: auto;
+      -webkit-appearance: none;
+      appearance: none;
+      width: 21px; height: 21px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid #1f64d6;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+      cursor: grab;
+      transition: transform 0.12s ease;
+    }
+    .dual-range-input::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      transform: scale(1.12);
+      border-color: #5b9bf5;
+    }
+    .dual-range-input::-moz-range-thumb {
+      pointer-events: auto;
+      width: 21px; height: 21px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid #1f64d6;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+      cursor: grab;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -104,36 +166,43 @@
           🏁
         </div>
         <div>
-          <span class="text-[11px] uppercase tracking-widest text-amber-400 font-bold">Pesquisa & Importação • EUA → BR</span>
+          <span class="text-[11px] uppercase tracking-widest text-amber-400 font-bold">Pesquisa Nationwide & Leilões • EUA → BR</span>
           <h1 class="text-xl font-extrabold text-white">Classic Car Hunter</h1>
         </div>
       </div>
 
       <p class="text-xs text-slate-400 mb-5 leading-relaxed">
-        Entre com sua conta de acesso para pesquisar veículos específicos nos 10 principais portais dos EUA e configurar alertas por e-mail.
+        Entre com sua conta de acesso para pesquisar veículos em todo os EUA (Nationwide) nos 18 principais portais e sites de leilão americanos.
       </p>
 
       <div class="mb-4">
         <label class="block text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-2">Selecionar Perfil Rápido</label>
-        <div class="grid grid-cols-2 gap-2.5">
-          <button type="button" onclick="quickFillUser('rafael')" class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-amber-500/30 text-left transition">
-            <span class="w-8 h-8 rounded-full bg-amber-500 text-slate-950 font-bold flex items-center justify-center text-xs">RC</span>
-            <div>
-              <div class="text-xs font-bold text-white">Rafael Campos</div>
-              <div class="text-[10px] text-slate-400">Desenvolvedor & Pesquisa</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <button type="button" onclick="quickFillUser('rafael')" class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-amber-500/30 text-left transition">
+            <span class="w-8 h-8 shrink-0 rounded-full bg-amber-500 text-slate-950 font-bold flex items-center justify-center text-xs">RC</span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-white truncate">Rafael Campos</div>
+              <div class="text-[10px] text-slate-400 truncate">Desenvolvedor</div>
             </div>
           </button>
-          <button type="button" onclick="quickFillUser('marcal')" class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-sky-500/30 text-left transition">
-            <span class="w-8 h-8 rounded-full bg-sky-400 text-slate-950 font-bold flex items-center justify-center text-xs">MB</span>
-            <div>
-              <div class="text-xs font-bold text-white">Marçal Borborema</div>
-              <div class="text-[10px] text-slate-400">Diretor / Gestor</div>
+          <button type="button" onclick="quickFillUser('marcal')" class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-sky-500/30 text-left transition">
+            <span class="w-8 h-8 shrink-0 rounded-full bg-sky-400 text-slate-950 font-bold flex items-center justify-center text-xs">MB</span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-white truncate">Marçal Borborema</div>
+              <div class="text-[10px] text-slate-400 truncate">Diretor / Gestor</div>
+            </div>
+          </button>
+          <button type="button" onclick="quickFillUser('rafaelsanto')" class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-indigo-400/40 text-left transition">
+            <span class="w-8 h-8 shrink-0 rounded-full bg-indigo-400 text-slate-950 font-bold flex items-center justify-center text-xs">RS</span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-white truncate">Rafael Santo</div>
+              <div class="text-[10px] text-slate-400 truncate">Sócio / Pesquisa</div>
             </div>
           </button>
         </div>
       </div>
 
-      <form onsubmit="handleLogin(event)" class="space-y-3.5">
+      <form onsubmit="event.preventDefault(); handleLogin(event); return false;" class="space-y-3.5">
         <div>
           <label class="block text-xs text-slate-300 font-medium mb-1">Usuário ou E-mail</label>
           <input id="loginUsername" type="text" required value="rafael"
@@ -142,10 +211,11 @@
         <div>
           <label class="block text-xs text-slate-300 font-medium mb-1">Senha de Acesso</label>
           <input id="loginPassword" type="password" required value="" autocomplete="current-password" placeholder="Digite sua senha..."
+            onkeydown="if(event.key==='Enter'){event.preventDefault();handleLogin(event);}"
             class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none" />
         </div>
         <div id="loginError" class="text-xs text-rose-400 hidden"></div>
-        <button id="btnLoginSubmit" type="submit" class="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold py-2.5 rounded-xl text-sm shadow-lg transition">
+        <button id="btnLoginSubmit" type="button" onclick="handleLogin(event)" class="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold py-2.5 rounded-xl text-sm shadow-lg transition">
           Entrar na Plataforma →
         </button>
       </form>
@@ -168,9 +238,9 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
             <span class="font-extrabold text-white text-base tracking-tight truncate">Classic Car Hunter</span>
-            <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-slate-100 border border-slate-300/50 font-semibold whitespace-nowrap">10 Portais EUA</span>
+            <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-slate-100 border border-slate-300/50 font-semibold whitespace-nowrap">18 Portais EUA</span>
           </div>
-          <p class="text-[11px] text-slate-400 hidden sm:block">Monitoramento de Veículos nos EUA • Desenvolvido por Rafael Campos</p>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Busca Nationwide & Leilões nos EUA • Desenvolvido por Rafael Campos</p>
         </div>
       </div>
 
@@ -206,15 +276,15 @@
       <div class="order-4 lg:order-3 hidden lg:flex items-center gap-2 flex-wrap lg:ml-auto">
         <button id="btnScanNow" onclick="triggerScanNow()" class="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-3.5 py-2 rounded-xl shadow border border-slate-300/40 transition">
           <span id="scanIcon">🔄</span>
-          <span id="scanBtnText">Varrer 10 Portais dos EUA</span>
+          <span id="scanBtnText">Varrer 18 Portais dos EUA</span>
         </button>
 
         <button onclick="openSendAlertModal()" class="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-slate-50 border border-slate-300/50 font-semibold text-xs px-3 py-2 rounded-xl transition">
           📧 Enviar Relatório por E-mail
         </button>
 
-        <button onclick="openPortalRulesModal()" title="Ver hierarquia de filtros e engenharia reversa dos 5 principais portais dos EUA" class="flex items-center gap-1.5 bg-blue-900/40 hover:bg-blue-800 text-blue-100 border border-blue-400/40 font-semibold text-xs px-3 py-2 rounded-xl transition">
-          🌐 Filtros dos 5 Portais
+        <button onclick="openPortalRulesModal()" title="Ver hierarquia de filtros e engenharia reversa dos 18 portais e sites de leilão dos EUA" class="flex items-center gap-1.5 bg-blue-900/40 hover:bg-blue-800 text-blue-100 border border-blue-400/40 font-semibold text-xs px-3 py-2 rounded-xl transition">
+          🌐 Filtros dos 18 Portais
         </button>
 
         <!-- Botão exclusivo do Rafael Campos (Desenvolvedor / Admin) -->
@@ -237,7 +307,7 @@
           ⏰ Agendamento: —
         </span>
         <span id="wlTargetLocationBadge" class="inline-flex items-center gap-1 text-slate-300">
-          📍 Base EUA: Deerfield Beach, FL (33441)
+          🌎 Busca: Nationwide (Todos os EUA) • Base Frete: Deerfield Beach, FL
         </span>
       </div>
       <div class="flex items-center justify-between sm:justify-end gap-3">
@@ -280,7 +350,7 @@
       <div onclick="applyQuickKpi('all')" class="cursor-pointer bg-slate-900/90 hover:bg-slate-900 border border-slate-800 rounded-2xl p-3.5 transition">
         <div class="text-[11px] text-slate-400 font-medium">Total na Pesquisa</div>
         <div id="kpiTotal" class="text-2xl font-extrabold text-white mt-0.5">0</div>
-        <div id="kpiBySource" class="text-[10px] text-slate-500 mt-1 truncate">10 portais monitorados</div>
+        <div id="kpiBySource" class="text-[10px] text-slate-500 mt-1 truncate">18 portais e leilões monitorados</div>
       </div>
 
       <div onclick="applyQuickKpi('interesting_new')" class="cursor-pointer bg-gradient-to-br from-amber-500/25 to-sky-300/5 hover:from-amber-500/35 border border-amber-500/40 rounded-2xl p-3.5 transition">
@@ -336,52 +406,103 @@
           </button>
         </div>
 
-        <!-- Filtro dos 10 Portais dos EUA -->
+        <!-- Filtro dos 18 Portais & Leilões dos EUA -->
         <div class="scroll-x flex items-center gap-1.5 -mx-1 px-1 pb-1 sm:flex-wrap sm:mx-0 sm:px-0 sm:pb-0" id="sourceTabs">
-          <button data-source="all" onclick="setSourceFilter('all')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-600 text-white border border-slate-300/40">Todos (10)</button>
+          <button data-source="all" onclick="setSourceFilter('all')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-600 text-white border border-slate-300/40">Todos (18)</button>
+          <button data-source="auctions" onclick="setSourceFilter('auctions')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800 text-amber-300 hover:text-white border border-amber-500/30">🔨 Só Leilões (10)</button>
           <button data-source="ebay" onclick="setSourceFilter('ebay')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white">eBay Motors</button>
           <button data-source="classiccars" onclick="setSourceFilter('classiccars')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white">ClassicCars</button>
           <button data-source="autotrader" onclick="setSourceFilter('autotrader')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white">AutoTrader</button>
           <button data-source="hemmings" onclick="setSourceFilter('hemmings')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white">Hemmings</button>
-          <button data-source="bringatrailer" onclick="setSourceFilter('bringatrailer')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white">Bring a Trailer</button>
+          <button data-source="bringatrailer" onclick="setSourceFilter('bringatrailer')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white">🔨 Bring a Trailer</button>
+          <button data-source="mecum" onclick="setSourceFilter('mecum')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white">🔨 Mecum</button>
+          <button data-source="barrettjackson" onclick="setSourceFilter('barrettjackson')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white">🔨 Barrett-Jackson</button>
+          <button data-source="rmsothebys" onclick="setSourceFilter('rmsothebys')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white">🔨 RM Sotheby's</button>
+          <button data-source="bonhams" onclick="setSourceFilter('bonhams')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white">🔨 Bonhams</button>
+          <button data-source="hagerty" onclick="setSourceFilter('hagerty')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white">🔨 Hagerty</button>
+          <button data-source="pcarmarket" onclick="setSourceFilter('pcarmarket')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white">🔨 PCarMarket</button>
+          <button data-source="carsandbids" onclick="setSourceFilter('carsandbids')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white">🔨 Cars & Bids</button>
+          <button data-source="copart" onclick="setSourceFilter('copart')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white">🔨 Copart</button>
+          <button data-source="iaai" onclick="setSourceFilter('iaai')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white">🔨 IAAI</button>
           <button data-source="classiccom" onclick="setSourceFilter('classiccom')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white">Classic.com</button>
           <button data-source="carscom" onclick="setSourceFilter('carscom')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white">Cars.com</button>
           <button data-source="cargurus" onclick="setSourceFilter('cargurus')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white">CarGurus</button>
           <button data-source="streetside" onclick="setSourceFilter('streetside')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white">Streetside</button>
-          <button data-source="carsandbids" onclick="setSourceFilter('carsandbids')" class="src-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white">Cars & Bids</button>
         </div>
       </div>
 
-      <div class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 pt-2 border-t border-slate-800/80">
+      <!-- SLIDER DE PREÇO ($1 A $1.000.000 USD) + FILTROS NATIONWIDE -->
+      <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-slate-200">💵 Faixa de Preço ($1 – $1.000.000 USD):</span>
+            <span id="dashPriceRangeLabel" class="text-xs font-extrabold text-amber-300 bg-amber-500/15 border border-amber-500/40 px-2.5 py-0.5 rounded-full">$1 – $1,000,000 (Todos)</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <button type="button" onclick="setDashPricePreset(1, 25000)" class="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300" style="min-height:0">$1–$25k</button>
+            <button type="button" onclick="setDashPricePreset(15000, 60000)" class="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300" style="min-height:0">$15k–$60k</button>
+            <button type="button" onclick="setDashPricePreset(50000, 200000)" class="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300" style="min-height:0">$50k–$200k</button>
+            <button type="button" onclick="setDashPricePreset(1, 1000000)" class="px-2 py-0.5 rounded-md bg-amber-600/30 hover:bg-amber-600/50 text-amber-200 border border-amber-500/40 font-semibold" style="min-height:0">Resetar ($1–$1M)</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+          <div class="md:col-span-8 px-1">
+            <div class="dual-range-wrap">
+              <div class="dual-range-track"></div>
+              <div id="dashPriceFill" class="dual-range-fill" style="left:0%;right:0%;"></div>
+              <input id="dashPriceMin" type="range" min="1" max="1000000" step="1" value="1"
+                oninput="onDashPriceSliderInput('min')" class="dual-range-input" style="z-index:20;" aria-label="Preço mínimo USD" />
+              <input id="dashPriceMax" type="range" min="1" max="1000000" step="1" value="1000000"
+                oninput="onDashPriceSliderInput('max')" class="dual-range-input" style="z-index:21;" aria-label="Preço máximo USD" />
+            </div>
+            <div class="flex justify-between text-[10px] text-slate-500 font-mono -mt-1">
+              <span>$1 USD</span>
+              <span>$250k</span>
+              <span>$500k</span>
+              <span>$750k</span>
+              <span>$1,000,000 USD</span>
+            </div>
+          </div>
+
+          <div class="md:col-span-4 grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-0.5">Mínimo ($ USD)</label>
+              <input id="dashPriceMinNum" type="number" min="1" max="1000000" step="1" value="1"
+                onchange="onDashPriceNumChange()"
+                class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-semibold focus:border-amber-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-0.5">Máximo ($ USD)</label>
+              <input id="dashPriceMaxNum" type="number" min="1" max="1000000" step="1" value="1000000"
+                onchange="onDashPriceNumChange()"
+                class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-semibold focus:border-amber-500 focus:outline-none" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1">
         <div class="col-span-2 lg:col-span-1">
-          <input id="searchInput" type="text" oninput="debounceLoadListings()" placeholder="Filtrar nos resultados (cidade, versão, motor)..."
+          <input id="searchInput" type="text" oninput="debounceLoadListings()" placeholder="Filtrar nos resultados (cidade, versão, motor, leilão)..."
             class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:border-amber-500 focus:outline-none" />
         </div>
 
         <div class="col-span-2 sm:col-span-1">
-          <select id="priceFilter" onchange="loadListings()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:border-amber-500 focus:outline-none">
-            <option value="all">💵 Preço: Todos</option>
-            <option value="in_budget">✅ Dentro da Faixa Ideal</option>
-            <option value="near_budget">🤝 Na Faixa + Negociáveis (+25%)</option>
-            <option value="under_45k">📉 Até $45,000 USD</option>
-          </select>
-        </div>
-
-        <div class="col-span-2 sm:col-span-1">
           <select id="distanceFilter" onchange="loadListings()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:border-amber-500 focus:outline-none">
-            <option value="">📍 Distância da Flórida: Todas</option>
-            <option value="250">🌴 Até 250 milhas (Flórida)</option>
-            <option value="500">🚗 Até 500 milhas (FL / GA)</option>
-            <option value="850">🗺️ Até 850 milhas (Sudeste EUA)</option>
-            <option value="1500">🇺🇸 Até 1.500 milhas (Costa Leste/Meio-Oeste)</option>
+            <option value="">🇺🇸 Nationwide: Todos os 50 Estados dos EUA</option>
+            <option value="250">🌴 Até 250 milhas do Porto Base</option>
+            <option value="500">🚗 Até 500 milhas (Estado Base & Vizinhos)</option>
+            <option value="850">🗺️ Até 850 milhas (Sudeste / Costa)</option>
+            <option value="1500">🛣️ Até 1.500 milhas (Costa Leste / Meio-Oeste)</option>
           </select>
         </div>
 
         <div class="col-span-2 sm:col-span-1">
           <select id="sortSelect" onchange="loadListings()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:border-amber-500 focus:outline-none">
             <option value="score">⭐ Ordenar: Maior Relevância (Score)</option>
-            <option value="distance_asc">📍 Mais Próximos de Deerfield Beach, FL</option>
-            <option value="price_asc">💵 Menor Preço (USD)</option>
+            <option value="distance_asc">📍 Mais Próximos do Porto Base</option>
+            <option value="price_asc">💵 Menor Preço / Lance (USD)</option>
             <option value="price_desc">💎 Maior Preço (USD)</option>
             <option value="newest">🆕 Descobertos Mais Recentemente</option>
           </select>
@@ -410,7 +531,7 @@
     <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl">
       <div class="flex items-center justify-between pb-3 border-b border-slate-800">
         <div>
-          <span class="text-[10px] uppercase tracking-widest text-amber-400 font-bold">Busca em 10 Portais dos EUA</span>
+          <span class="text-[10px] uppercase tracking-widest text-amber-400 font-bold">Busca Nationwide & Leilões em 18 Portais dos EUA</span>
           <h2 id="wlModalTitle" class="text-lg font-extrabold text-white">Nova Pesquisa de Veículo</h2>
         </div>
         <button onclick="closeWatchlistModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
@@ -420,7 +541,7 @@
       <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
         <span class="text-[11px] text-slate-300 font-semibold">⚡ Preenchimento Rápido Padronizado:</span>
         <button type="button" onclick="openPortalRulesModal()" class="text-[11px] px-2.5 py-1 rounded-lg bg-blue-900/60 hover:bg-blue-800 text-blue-200 border border-blue-500/50 font-medium transition">
-          🔍 Hierarquia & Regras dos 10 Portais
+          🔍 Hierarquia & Regras dos 18 Portais
         </button>
       </div>
       <div class="mt-2 flex flex-wrap gap-1.5">
@@ -435,7 +556,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="sm:col-span-2">
             <label class="block text-slate-300 font-semibold mb-1">Nome / Título da Pesquisa</label>
-            <input id="wlName" type="text" required placeholder="Ex: Ford Mustang Fastback 1967–1968"
+            <input id="wlName" type="text" required placeholder="Ex: Ford Mustang Fastback 1967–1968 (Nationwide)"
               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
           </div>
 
@@ -496,35 +617,108 @@
               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
           </div>
 
-          <div>
-            <label class="block text-slate-300 font-semibold mb-1">Ano Mínimo e Máximo</label>
+          <div class="sm:col-span-2">
+            <label class="block text-slate-300 font-semibold mb-1">4. Ano Mínimo e Máximo (1900 – 2026)</label>
             <div class="grid grid-cols-2 gap-2">
-              <input id="wlYearMin" type="number" required min="1900" max="2026" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
-              <input id="wlYearMax" type="number" required min="1900" max="2026" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+              <input id="wlYearMin" type="number" required min="1900" max="2026" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" placeholder="Ano inicial" />
+              <input id="wlYearMax" type="number" required min="1900" max="2026" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" placeholder="Ano final" />
             </div>
           </div>
 
-          <div>
-            <label class="block text-slate-300 font-semibold mb-1">Faixa de Preço Alvo (USD $)</label>
-            <div class="grid grid-cols-2 gap-2">
-              <input id="wlPriceMin" type="number" required step="500" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" placeholder="Mín USD" />
-              <input id="wlPriceMax" type="number" required step="500" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" placeholder="Máx USD" />
+          <!-- SLIDER DE PREÇO ALVO ($1 A $1.000.000 USD) -->
+          <div class="sm:col-span-2 bg-slate-950/90 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="text-slate-200 font-bold">💵 Faixa de Preço Alvo ($1 – $1.000.000 USD)</label>
+              <span id="wlPriceRangeLabel" class="text-xs font-extrabold text-amber-300 bg-amber-500/15 border border-amber-500/40 px-2.5 py-0.5 rounded-full">$20,000 – $50,000 USD</span>
+            </div>
+
+            <div class="px-1">
+              <div class="dual-range-wrap">
+                <div class="dual-range-track"></div>
+                <div id="wlPriceFill" class="dual-range-fill" style="left:2%;right:95%;"></div>
+                <input id="wlPriceMinSlider" type="range" min="1" max="1000000" step="1" value="20000"
+                  oninput="onWlPriceSliderInput('min')" class="dual-range-input" style="z-index:20;" aria-label="Preço alvo mínimo USD" />
+                <input id="wlPriceMaxSlider" type="range" min="1" max="1000000" step="1" value="50000"
+                  oninput="onWlPriceSliderInput('max')" class="dual-range-input" style="z-index:21;" aria-label="Preço alvo máximo USD" />
+              </div>
+              <div class="flex justify-between text-[10px] text-slate-500 font-mono -mt-1">
+                <span>$1</span>
+                <span>$250k</span>
+                <span>$500k</span>
+                <span>$750k</span>
+                <span>$1,000,000</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5 pt-0.5">
+              <button type="button" onclick="setWlPricePreset(1, 15000)" class="text-[10px] px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300" style="min-height:0">$1–$15k (Projetos/Leilão)</button>
+              <button type="button" onclick="setWlPricePreset(15000, 50000)" class="text-[10px] px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300" style="min-height:0">$15k–$50k</button>
+              <button type="button" onclick="setWlPricePreset(40000, 100000)" class="text-[10px] px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300" style="min-height:0">$40k–$100k</button>
+              <button type="button" onclick="setWlPricePreset(100000, 350000)" class="text-[10px] px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300" style="min-height:0">$100k–$350k</button>
+              <button type="button" onclick="setWlPricePreset(1, 1000000)" class="text-[10px] px-2 py-1 rounded bg-amber-600/30 hover:bg-amber-600/50 text-amber-200 border border-amber-500/40 font-semibold" style="min-height:0">$1–$1M (Amplitude Total)</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">Preço Mínimo ($1 – $1M)</label>
+                <input id="wlPriceMin" type="number" required min="1" max="1000000" step="1" value="20000"
+                  oninput="onWlPriceNumInput()"
+                  class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-semibold" placeholder="Mín USD" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">Preço Máximo ($1 – $1M)</label>
+                <input id="wlPriceMax" type="number" required min="1" max="1000000" step="1" value="50000"
+                  oninput="onWlPriceNumInput()"
+                  class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-semibold" placeholder="Máx USD" />
+              </div>
             </div>
           </div>
 
-          <div>
-            <label class="block text-slate-300 font-semibold mb-1">📍 Cidade Base nos EUA (Cálculo de Frete)</label>
-            <input id="wlCity" type="text" required value="Deerfield Beach" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
-          </div>
-
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-slate-300 font-semibold mb-1">Estado (UF)</label>
-              <input id="wlState" type="text" required value="FL" maxlength="2" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white uppercase" />
+          <!-- ABRANGÊNCIA NATIONWIDE VS REGIONAL + PORTO BASE DE FRETE -->
+          <div class="sm:col-span-2 bg-slate-950/90 border border-slate-800 rounded-xl p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="text-slate-200 font-bold">🌎 Abrangência Geográfica da Busca nos EUA</label>
+              <span class="text-[10px] text-sky-300 font-mono">Nationwide Search</span>
             </div>
-            <div>
-              <label class="block text-slate-300 font-semibold mb-1">ZIP Code</label>
-              <input id="wlZip" type="text" required value="33441" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+
+            <input type="hidden" id="wlSearchScope" value="nationwide" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button type="button" id="btnScopeNationwide" onclick="setWlSearchScope('nationwide')"
+                class="p-2.5 rounded-xl border text-left transition bg-amber-500/20 border-amber-400 text-white">
+                <div class="font-bold text-xs flex items-center gap-1.5">🇺🇸 Nationwide (Todos os 50 Estados)</div>
+                <div class="text-[10px] text-slate-300 mt-0.5">Varre costa a costa nos EUA sem restrição local; usa o porto abaixo apenas p/ calcular guincho.</div>
+              </button>
+              <button type="button" id="btnScopeRegional" onclick="setWlSearchScope('regional')"
+                class="p-2.5 rounded-xl border text-left transition bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500">
+                <div class="font-bold text-xs flex items-center gap-1.5">📍 Regional (Próximo ao Estado/ZIP)</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">Prioriza anúncios próximos ao porto/cidade escolhidos para menor frete interno.</div>
+              </button>
+            </div>
+
+            <div class="pt-1 border-t border-slate-800/80 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <span class="text-[11px] text-slate-300 font-semibold">🚢 Porto / Cidade Base p/ Cálculo de Frete Interno EUA:</span>
+                <div class="flex flex-wrap gap-1">
+                  <button type="button" onclick="applyPortPreset('Deerfield Beach','FL','33441')" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200" style="min-height:0">Flórida (33441)</button>
+                  <button type="button" onclick="applyPortPreset('Houston','TX','77001')" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200" style="min-height:0">Houston, TX</button>
+                  <button type="button" onclick="applyPortPreset('Long Beach','CA','90802')" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200" style="min-height:0">Long Beach, CA</button>
+                  <button type="button" onclick="applyPortPreset('Newark','NJ','07114')" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200" style="min-height:0">Newark, NJ</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                <div class="sm:col-span-2">
+                  <label class="block text-[10px] text-slate-400 mb-0.5">Cidade Base</label>
+                  <input id="wlCity" type="text" required value="Deerfield Beach" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+                </div>
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-0.5">Estado (UF)</label>
+                  <input id="wlState" type="text" required value="FL" maxlength="2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white uppercase" />
+                </div>
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-0.5">ZIP Code</label>
+                  <input id="wlZip" type="text" required value="33441" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -575,7 +769,7 @@
               <label class="block text-slate-400 mb-1">Destinatário do E-mail</label>
               <select id="wlNotifyTarget" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white">
                 <option value="owner">Quem criou a pesquisa</option>
-                <option value="both">Rafael Campos & Marçal Borborema</option>
+                <option value="both">Todos os Usuários Cadastrados</option>
               </select>
             </div>
           </div>
@@ -605,7 +799,7 @@
           <div class="flex items-center gap-2 ml-auto">
             <button type="button" onclick="closeWatchlistModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700">Cancelar</button>
             <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold shadow">
-              💾 Salvar & Buscar nos 10 Portais
+              💾 Salvar & Buscar nos 18 Portais
             </button>
           </div>
         </div>
@@ -830,14 +1024,14 @@
   </div>
 
   <!-- ================================================================= -->
-  <!-- MODAL 5: HIERARQUIA DE BUSCA & REGRAS DOS 10 PRINCIPAIS PORTAIS    -->
+  <!-- MODAL 5: HIERARQUIA DE BUSCA & REGRAS DOS 18 PRINCIPAIS PORTAIS    -->
   <!-- ================================================================= -->
   <div id="portalRulesModal" class="modal-shell fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 hidden">
     <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col p-6 shadow-2xl space-y-4 text-xs">
       <div class="flex items-center justify-between pb-3 border-b border-slate-800">
         <div>
           <span class="text-[10px] uppercase tracking-widest text-amber-400 font-bold">Engenharia Reversa • DevTools Network Analysis</span>
-          <h2 class="text-base font-extrabold text-white">Hierarquia de Filtros & Mapeamento dos 10 Principais Portais dos EUA</h2>
+          <h2 class="text-base font-extrabold text-white">Hierarquia de Filtros & Mapeamento dos 18 Portais e Leilões dos EUA</h2>
         </div>
         <button onclick="closePortalRulesModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
       </div>
@@ -847,7 +1041,7 @@
       </div>
 
       <div class="flex items-center justify-between pt-2 border-t border-slate-800">
-        <span class="text-slate-400 text-[11px]">Os seletores dependentes do app formatam automaticamente os identificadores aceitos por cada portal.</span>
+        <span class="text-slate-400 text-[11px]">Os seletores dependentes do app formatam automaticamente os identificadores aceitos pelos 18 portais e casas de leilão.</span>
         <button type="button" onclick="closePortalRulesModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold">Fechar</button>
       </div>
     </div>
@@ -857,7 +1051,9 @@
   <div id="toast" class="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-slate-900 border border-amber-500/50 text-xs font-semibold text-white shadow-2xl hidden"></div>
 
   <script>
-    const ALL_10_SOURCES = 'ebay,autotrader,classiccars,hemmings,bringatrailer,classiccom,carscom,cargurus,streetside,carsandbids';
+    const ALL_18_SOURCES = 'ebay,autotrader,classiccars,hemmings,bringatrailer,classiccom,carscom,cargurus,streetside,carsandbids,mecum,barrettjackson,rmsothebys,bonhams,hagerty,pcarmarket,copart,iaai';
+    const PRICE_MIN_LIMIT = 1;
+    const PRICE_MAX_LIMIT = 1000000;
     let authToken = localStorage.getItem('cch_token') || '';
     let currentPartner = null;
     let allPartners = [];
@@ -895,9 +1091,36 @@
       return '#';
     }
 
+    function formatUsd(val) {
+      const n = Math.max(PRICE_MIN_LIMIT, Math.min(PRICE_MAX_LIMIT, Math.round(Number(val) || PRICE_MIN_LIMIT)));
+      return '$' + n.toLocaleString('en-US');
+    }
+
+    function snapSliderUsd(rawVal) {
+      const v = Math.max(PRICE_MIN_LIMIT, Math.min(PRICE_MAX_LIMIT, Math.round(Number(rawVal) || PRICE_MIN_LIMIT)));
+      if (v <= 50) return 1;
+      if (v >= 998000) return 1000000;
+      if (v < 25000) return Math.max(1, Math.round(v / 500) * 500);
+      if (v < 150000) return Math.round(v / 1000) * 1000;
+      return Math.round(v / 5000) * 5000;
+    }
+
+    function updateDualSliderFill(minInputEl, maxInputEl, fillEl) {
+      if (!minInputEl || !maxInputEl || !fillEl) return;
+      const minV = Number(minInputEl.value) || PRICE_MIN_LIMIT;
+      const maxV = Number(maxInputEl.value) || PRICE_MAX_LIMIT;
+      const span = PRICE_MAX_LIMIT - PRICE_MIN_LIMIT;
+      const leftPct = Math.max(0, Math.min(100, ((minV - PRICE_MIN_LIMIT) / span) * 100));
+      const rightPct = Math.max(0, Math.min(100, 100 - ((maxV - PRICE_MIN_LIMIT) / span) * 100));
+      fillEl.style.left = leftPct + '%';
+      fillEl.style.right = rightPct + '%';
+      minInputEl.style.zIndex = minV > 900000 ? '25' : '20';
+      maxInputEl.style.zIndex = '21';
+    }
+
     // Cores de avatar no padrão Ford (azul / prata). Converte as cores antigas salvas no banco.
     function fordAvatarColor(c) {
-      const map = { '#f59e0b': '#1f64d6', '#38bdf8': '#c4ccd9' };
+      const map = { '#f59e0b': '#1f64d6', '#38bdf8': '#c4ccd9', '#60a5fa': '#4f8df5' };
       return map[(c || '#f59e0b').toLowerCase()] || c || '#1f64d6';
     }
     function isLightColor(hex) {
@@ -984,16 +1207,43 @@
     }
 
     async function handleLogin(e) {
-      e.preventDefault();
+      if (e && e.preventDefault) e.preventDefault();
       const errEl = document.getElementById('loginError');
-      errEl.classList.add('hidden');
-      const submitBtn = document.getElementById('btnLoginSubmit') || e.target.querySelector('button[type="submit"]');
+      if (errEl) errEl.classList.add('hidden');
+      const submitBtn = document.getElementById('btnLoginSubmit');
       if (submitBtn) {
         submitBtn.disabled = true;
         submitBtn.textContent = 'Autenticando...';
       }
-      const username = document.getElementById('loginUsername').value.trim();
-      const password = document.getElementById('loginPassword').value;
+      const username = (document.getElementById('loginUsername').value || '').trim();
+      const password = (document.getElementById('loginPassword').value || '');
+
+      if (!username) {
+        if (errEl) {
+          errEl.textContent = 'Digite seu usuário ou e-mail.';
+          errEl.classList.remove('hidden');
+        }
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Entrar na Plataforma →';
+        }
+        document.getElementById('loginUsername').focus();
+        return false;
+      }
+
+      if (!password) {
+        if (errEl) {
+          errEl.textContent = 'Digite sua senha de acesso.';
+          errEl.classList.remove('hidden');
+        }
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Entrar na Plataforma →';
+        }
+        document.getElementById('loginPassword').focus();
+        return false;
+      }
+
       try {
         const res = await fetch('/api/auth/login', {
           method: 'POST',
@@ -1007,20 +1257,31 @@
           data = { detail: res.status === 502 || res.status === 503 ? 'O servidor está iniciando no Render (aguarde 30s e tente novamente).' : `Erro no servidor (${res.status}).` };
         }
         if (!res.ok) {
-          errEl.textContent = data.detail || 'Credenciais inválidas';
-          errEl.classList.remove('hidden');
-          return;
+          if (errEl) {
+            errEl.textContent = data.detail || 'Usuário ou senha inválidos.';
+            errEl.classList.remove('hidden');
+          }
+          return false;
         }
         authToken = data.token;
         localStorage.setItem('cch_token', authToken);
         currentPartner = data.partner;
-        document.getElementById('loginOverlay').classList.add('hidden');
+        const overlay = document.getElementById('loginOverlay');
+        if (overlay) overlay.classList.add('hidden');
         updateUserHeaderUI();
         showToast(`Bem-vindo, ${currentPartner.name}!`);
-        await loadDashboard();
+        try {
+          await loadDashboard();
+        } catch (dErr) {
+          console.error('Erro ao carregar dashboard:', dErr);
+        }
+        return true;
       } catch (err) {
-        errEl.textContent = 'Falha de comunicação com o servidor. Se o Render estiver em modo sleep, aguarde 30s e clique novamente.';
-        errEl.classList.remove('hidden');
+        if (errEl) {
+          errEl.textContent = 'Falha de comunicação com o servidor: ' + (err.message || 'Verifique se o backend está ativo.');
+          errEl.classList.remove('hidden');
+        }
+        return false;
       } finally {
         if (submitBtn) {
           submitBtn.disabled = false;
@@ -1094,9 +1355,6 @@
         showLoginModal();
         return;
       }
-        showLoginModal();
-        return;
-      }
       const data = await res.json();
 
       allPartners = data.partners || [];
@@ -1128,7 +1386,7 @@
         document.getElementById('wlOwnerBadge').innerHTML = `👤 Criado por: <strong class="text-white ml-1">—</strong>`;
         document.getElementById('wlClientBadge').textContent = `📋 Demanda: Nenhuma pesquisa selecionada`;
         document.getElementById('wlScheduleBadge').textContent = `⏰ Agendamento: —`;
-        document.getElementById('wlTargetLocationBadge').textContent = `📍 Base EUA: Deerfield Beach, FL (33441)`;
+        document.getElementById('wlTargetLocationBadge').textContent = `🌎 Busca: Nationwide (Todos os EUA) • Base Frete: Deerfield Beach, FL`;
         document.getElementById('lastScanTime').textContent = 'Selecione ou crie uma pesquisa para buscar veículos';
         document.getElementById('kpiTotal').textContent = '0';
         document.getElementById('kpiInterestingNew').textContent = '0';
@@ -1137,7 +1395,7 @@
         document.getElementById('kpiFlorida').textContent = '0';
         document.getElementById('kpiFavorites').textContent = '0';
         document.getElementById('kpiBudgetLabel').textContent = '—';
-        document.getElementById('kpiBySource').textContent = '10 portais prontos para busca';
+        document.getElementById('kpiBySource').textContent = '18 portais e leilões prontos';
         currentListings = [];
         document.getElementById('resultsCountLabel').textContent = '0 veículos';
         renderListingsGrid([]);
@@ -1156,7 +1414,11 @@
         schedText = `Horários: ${activeWl.fixed_hours || '08:00, 14:00, 20:00'}`;
       }
       document.getElementById('wlScheduleBadge').textContent = `⏰ Agendamento: ${schedText}`;
-      document.getElementById('wlTargetLocationBadge').textContent = `📍 Base EUA: ${activeWl.target_city || 'Deerfield Beach'}, ${activeWl.target_state || 'FL'} (${activeWl.target_zip || '33441'})`;
+      const isNationwide = (activeWl.search_scope || 'nationwide') !== 'regional';
+      const portStr = `${activeWl.target_city || 'Deerfield Beach'}, ${activeWl.target_state || 'FL'}`;
+      document.getElementById('wlTargetLocationBadge').textContent = isNationwide
+        ? `🌎 Busca: Nationwide (Todos os EUA) • Base Frete: ${portStr}`
+        : `📍 Busca Regional: ${portStr} (${activeWl.target_zip || '33441'})`;
       document.getElementById('lastScanTime').textContent = activeWl.last_run_at ? `Última varredura: ${new Date(activeWl.last_run_at).toLocaleString('pt-BR')}` : 'Última varredura: Pronta p/ iniciar';
 
       const st = data.stats || {};
@@ -1166,20 +1428,82 @@
       document.getElementById('kpiInBudget').textContent = st.in_budget_count || 0;
       document.getElementById('kpiFlorida').textContent = st.florida_southeast_count || 0;
       document.getElementById('kpiFavorites').textContent = st.favorites_count || 0;
-      document.getElementById('kpiBudgetLabel').textContent = `$${((activeWl.price_min || 15000)/1000).toFixed(0)}k a $${((activeWl.price_max || 60000)/1000).toFixed(0)}k USD`;
+      document.getElementById('kpiBudgetLabel').textContent = `${formatUsd(activeWl.price_min || 1)} a ${formatUsd(activeWl.price_max || 100000)}`;
 
       const bs = st.by_source || {};
       const activeSourcesCount = Object.keys(bs).filter(k => bs[k] > 0).length;
+      const auctionCount = ['bringatrailer','mecum','barrettjackson','rmsothebys','bonhams','hagerty','pcarmarket','carsandbids','copart','iaai']
+        .reduce((acc, k) => acc + (bs[k] || 0), 0);
       document.getElementById('kpiBySource').textContent = activeSourcesCount
-        ? `eBay:${bs.ebay||0} • CC:${bs.classiccars||0} • Auto:${bs.autotrader||0} • Hem:${bs.hemmings||0} • +6 portais`
-        : '10 portais monitorados';
+        ? `Leilões:${auctionCount} • eBay:${bs.ebay||0} • CC:${bs.classiccars||0} • Hem:${bs.hemmings||0} (${activeSourcesCount}/18 ativos)`
+        : '18 portais e leilões monitorados';
 
       await loadListings();
+    }
+
+    function syncDashPriceUI() {
+      const minEl = document.getElementById('dashPriceMin');
+      const maxEl = document.getElementById('dashPriceMax');
+      const minNum = document.getElementById('dashPriceMinNum');
+      const maxNum = document.getElementById('dashPriceMaxNum');
+      const fillEl = document.getElementById('dashPriceFill');
+      const lbl = document.getElementById('dashPriceRangeLabel');
+      if (!minEl || !maxEl) return;
+      const minV = Math.max(PRICE_MIN_LIMIT, Math.min(PRICE_MAX_LIMIT, Number(minEl.value) || PRICE_MIN_LIMIT));
+      const maxV = Math.max(minV, Math.min(PRICE_MAX_LIMIT, Number(maxEl.value) || PRICE_MAX_LIMIT));
+      minEl.value = minV;
+      maxEl.value = maxV;
+      if (minNum) minNum.value = minV;
+      if (maxNum) maxNum.value = maxV;
+      updateDualSliderFill(minEl, maxEl, fillEl);
+      if (lbl) {
+        lbl.textContent = (minV <= PRICE_MIN_LIMIT && maxV >= PRICE_MAX_LIMIT)
+          ? '$1 – $1,000,000 (Todos)'
+          : `${formatUsd(minV)} – ${formatUsd(maxV)}`;
+      }
+    }
+
+    function onDashPriceSliderInput(which) {
+      const minEl = document.getElementById('dashPriceMin');
+      const maxEl = document.getElementById('dashPriceMax');
+      let minV = snapSliderUsd(minEl.value);
+      let maxV = snapSliderUsd(maxEl.value);
+      if (which === 'min' && minV > maxV) {
+        minV = maxV;
+      } else if (which === 'max' && maxV < minV) {
+        maxV = minV;
+      }
+      minEl.value = minV;
+      maxEl.value = maxV;
+      syncDashPriceUI();
+      debounceLoadListings();
+    }
+
+    function onDashPriceNumChange() {
+      const minNum = document.getElementById('dashPriceMinNum');
+      const maxNum = document.getElementById('dashPriceMaxNum');
+      let minV = Math.max(PRICE_MIN_LIMIT, Math.min(PRICE_MAX_LIMIT, Math.round(Number(minNum.value) || PRICE_MIN_LIMIT)));
+      let maxV = Math.max(PRICE_MIN_LIMIT, Math.min(PRICE_MAX_LIMIT, Math.round(Number(maxNum.value) || PRICE_MAX_LIMIT)));
+      if (minV > maxV) {
+        const tmp = minV; minV = maxV; maxV = tmp;
+      }
+      document.getElementById('dashPriceMin').value = minV;
+      document.getElementById('dashPriceMax').value = maxV;
+      syncDashPriceUI();
+      loadListings();
+    }
+
+    function setDashPricePreset(minV, maxV, skipReload = false) {
+      document.getElementById('dashPriceMin').value = Math.max(PRICE_MIN_LIMIT, minV);
+      document.getElementById('dashPriceMax').value = Math.min(PRICE_MAX_LIMIT, maxV);
+      syncDashPriceUI();
+      if (!skipReload) loadListings();
     }
 
     function onWatchlistChange() {
       const val = document.getElementById('watchlistSelect').value;
       activeWatchlistId = val ? parseInt(val, 10) : null;
+      setDashPricePreset(1, 1000000, true);
       loadDashboard();
     }
 
@@ -1209,8 +1533,8 @@
 
     function applyQuickKpi(type) {
       document.getElementById('onlyFavCheckbox').checked = false;
-      document.getElementById('priceFilter').value = 'all';
       document.getElementById('distanceFilter').value = '';
+      setDashPricePreset(1, 1000000, true);
       if (type === 'all') {
         setTierFilter('all');
       } else if (type === 'interesting_new') {
@@ -1218,7 +1542,12 @@
       } else if (type === 'coachbuilt') {
         setTierFilter('coachbuilt');
       } else if (type === 'in_budget') {
-        document.getElementById('priceFilter').value = 'near_budget';
+        const activeWl = allWatchlists.find(w => w.id === activeWatchlistId);
+        if (activeWl) {
+          const pMin = Math.max(1, Number(activeWl.price_min) || 1);
+          const pMax = Math.min(1000000, Math.round((Number(activeWl.price_max) || 100000) * 1.25));
+          setDashPricePreset(pMin, pMax, true);
+        }
         setTierFilter('all');
       } else if (type === 'florida') {
         document.getElementById('distanceFilter').value = '850';
@@ -1232,7 +1561,7 @@
 
     function debounceLoadListings() {
       clearTimeout(searchTimer);
-      searchTimer = setTimeout(loadListings, 260);
+      searchTimer = setTimeout(loadListings, 240);
     }
 
     async function loadListings() {
@@ -1253,7 +1582,11 @@
         params.set('tier', currentTierFilter);
       }
 
-      params.set('price_filter', document.getElementById('priceFilter').value);
+      const pMinVal = Math.max(1, Number(document.getElementById('dashPriceMin')?.value) || 1);
+      const pMaxVal = Math.min(1000000, Number(document.getElementById('dashPriceMax')?.value) || 1000000);
+      params.set('min_price', String(pMinVal));
+      params.set('max_price', String(pMaxVal));
+
       const maxDist = document.getElementById('distanceFilter').value;
       if (maxDist) params.set('max_distance', maxDist);
       if (document.getElementById('onlyFavCheckbox').checked) params.set('only_favorites', 'true');
@@ -1275,9 +1608,9 @@
         grid.innerHTML = `
           <div class="col-span-full bg-slate-900/70 border border-slate-800 rounded-2xl p-12 text-center space-y-4">
             <div class="text-4xl">🏁</div>
-            <div class="text-lg font-extrabold text-white">Pesquisa em Branco • Nenhum Veículo Selecionado</div>
-            <p class="text-xs text-slate-400 max-w-lg mx-auto leading-relaxed">
-              Para buscar um veículo específico nos <strong>10 principais portais de venda de autos dos EUA</strong> (eBay Motors, AutoTrader Classics, ClassicCars.com, Hemmings, Bring a Trailer, Classic.com, Cars.com, CarGurus, Streetside Classics e Cars &amp; Bids), clique no botão abaixo ou selecione uma pesquisa já realizada no topo.
+            <div class="text-lg font-extrabold text-white">Busca Nationwide & Leilões • Nenhum Veículo Selecionado</div>
+            <p class="text-xs text-slate-400 max-w-xl mx-auto leading-relaxed">
+              Para buscar um veículo em todo os EUA (Nationwide) nos <strong>18 principais portais e sites de leilão americanos</strong> (Mecum, Barrett-Jackson, Bring a Trailer, RM Sotheby's, Bonhams, Hagerty Marketplace, PCarMarket, Cars &amp; Bids, Copart, IAAI, eBay Motors, Hemmings, ClassicCars.com, AutoTrader Classics, Classic.com, Cars.com, CarGurus e Streetside Classics), clique abaixo ou selecione uma pesquisa salva.
             </p>
             <div class="pt-1">
               <button onclick="openWatchlistModal(true)" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-lg transition">
@@ -1294,7 +1627,7 @@
           <div class="col-span-full bg-slate-900/70 border border-slate-800 rounded-2xl p-10 text-center space-y-3">
             <div class="text-3xl">🔎</div>
             <div class="text-base font-bold text-white">Nenhum veículo encontrado para este filtro</div>
-            <p class="text-xs text-slate-400 max-w-md mx-auto">Clique em "Varrer 10 Portais dos EUA" no topo para buscar anúncios ao vivo ou ajuste os filtros selecionados.</p>
+            <p class="text-xs text-slate-400 max-w-md mx-auto">Clique em "Varrer 18 Portais dos EUA" no topo para buscar anúncios e leilões ao vivo ou ajuste o slider de preço ($1 – $1M).</p>
           </div>
         `;
         return;
@@ -1310,8 +1643,18 @@
         carscom: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30',
         cargurus: 'bg-sky-500/20 text-sky-300 border-sky-500/30',
         streetside: 'bg-orange-500/20 text-orange-300 border-orange-500/30',
-        carsandbids: 'bg-teal-500/20 text-teal-300 border-teal-500/30'
+        carsandbids: 'bg-teal-500/20 text-teal-300 border-teal-500/30',
+        mecum: 'bg-red-500/25 text-red-200 border-red-400/40',
+        barrettjackson: 'bg-yellow-500/20 text-yellow-200 border-yellow-400/40',
+        rmsothebys: 'bg-slate-700/80 text-slate-100 border-slate-400/40',
+        bonhams: 'bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/40',
+        hagerty: 'bg-blue-600/25 text-blue-200 border-blue-400/40',
+        pcarmarket: 'bg-lime-500/20 text-lime-200 border-lime-400/40',
+        copart: 'bg-blue-500/25 text-sky-200 border-sky-400/40',
+        iaai: 'bg-rose-600/25 text-rose-200 border-rose-400/40'
       };
+      const activeWl = allWatchlists.find(w => w.id === activeWatchlistId) || {};
+      const basePortName = activeWl.target_city || 'Deerfield Beach';
 
       grid.innerHTML = items.map((it, idx) => {
         const srcBadge = sourceColors[it.source] || 'bg-slate-800 text-slate-300';
@@ -1321,7 +1664,7 @@
         const brBadge = imp ? `<span class="text-[11px] font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-lg">🚢 ${escapeHtml(imp.short_display)}</span>` : '';
         const newBadge = it.is_new ? `<span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-amber-400 text-slate-950">NOVO</span>` : '';
         const distBadge = it.distance_miles != null
-          ? `<span class="text-[11px] font-semibold ${it.distance_miles <= 350 ? 'text-emerald-400' : 'text-slate-300'}">📍 ${Math.round(it.distance_miles)} mi de Deerfield Beach</span>`
+          ? `<span class="text-[11px] font-semibold ${it.distance_miles <= 350 ? 'text-emerald-400' : 'text-slate-300'}">📍 ${Math.round(it.distance_miles)} mi de ${escapeHtml(basePortName)}</span>`
           : `<span class="text-[11px] text-slate-400">📍 ${escapeHtml(it.location || 'EUA')}</span>`;
 
         const imgHtml = it.image_url
@@ -1458,9 +1801,9 @@
       const btnM = document.getElementById('btnScanNowM');
       const txtM = document.getElementById('scanBtnTextM');
       btn.disabled = true; btnM.disabled = true;
-      txt.textContent = 'Varrendo 10 Portais...';
+      txt.textContent = 'Varrendo 18 Portais...';
       txtM.textContent = 'Varrendo...';
-      showToast('Iniciando varredura ao vivo nos 10 portais dos EUA...');
+      showToast('Iniciando varredura ao vivo nos 18 portais e sites de leilão dos EUA...');
       try {
         const res = await fetch(`/api/scan/${activeWatchlistId}`, { method: 'POST', headers: apiHeaders() });
         if (res.status === 401) {
@@ -1483,7 +1826,7 @@
         showToast('Erro durante a varredura.');
       } finally {
         btn.disabled = false; btnM.disabled = false;
-        txt.textContent = 'Varrer 10 Portais dos EUA';
+        txt.textContent = 'Varrer 18 Portais dos EUA';
         txtM.textContent = 'Varrer';
       }
     }
@@ -1499,7 +1842,7 @@
     }
 
     // =====================================================================
-    // TAXONOMIA, SELETORES DEPENDENTES & ENGENHARIA REVERSA DOS 10 PORTAIS
+    // TAXONOMIA, SELETORES DEPENDENTES & ENGENHARIA REVERSA DOS 18 PORTAIS
     // =====================================================================
     async function loadTaxonomy() {
       try {
@@ -1770,37 +2113,116 @@
       `).join('');
     }
 
+    function syncWlPriceUI() {
+      const minS = document.getElementById('wlPriceMinSlider');
+      const maxS = document.getElementById('wlPriceMaxSlider');
+      const minN = document.getElementById('wlPriceMin');
+      const maxN = document.getElementById('wlPriceMax');
+      const fill = document.getElementById('wlPriceFill');
+      const lbl = document.getElementById('wlPriceRangeLabel');
+      if (!minS || !maxS) return;
+      const minV = Math.max(PRICE_MIN_LIMIT, Math.min(PRICE_MAX_LIMIT, Number(minS.value) || PRICE_MIN_LIMIT));
+      const maxV = Math.max(minV, Math.min(PRICE_MAX_LIMIT, Number(maxS.value) || PRICE_MAX_LIMIT));
+      minS.value = minV;
+      maxS.value = maxV;
+      if (minN) minN.value = minV;
+      if (maxN) maxN.value = maxV;
+      updateDualSliderFill(minS, maxS, fill);
+      if (lbl) {
+        lbl.textContent = `${formatUsd(minV)} – ${formatUsd(maxV)} USD`;
+      }
+    }
+
+    function onWlPriceSliderInput(which) {
+      const minS = document.getElementById('wlPriceMinSlider');
+      const maxS = document.getElementById('wlPriceMaxSlider');
+      let minV = snapSliderUsd(minS.value);
+      let maxV = snapSliderUsd(maxS.value);
+      if (which === 'min' && minV > maxV) {
+        minV = maxV;
+      } else if (which === 'max' && maxV < minV) {
+        maxV = minV;
+      }
+      minS.value = minV;
+      maxS.value = maxV;
+      syncWlPriceUI();
+    }
+
+    function onWlPriceNumInput() {
+      const minN = document.getElementById('wlPriceMin');
+      const maxN = document.getElementById('wlPriceMax');
+      let minV = Math.max(PRICE_MIN_LIMIT, Math.min(PRICE_MAX_LIMIT, Math.round(Number(minN.value) || PRICE_MIN_LIMIT)));
+      let maxV = Math.max(PRICE_MIN_LIMIT, Math.min(PRICE_MAX_LIMIT, Math.round(Number(maxN.value) || PRICE_MAX_LIMIT)));
+      document.getElementById('wlPriceMinSlider').value = Math.min(minV, maxV);
+      document.getElementById('wlPriceMaxSlider').value = Math.max(minV, maxV);
+      updateDualSliderFill(
+        document.getElementById('wlPriceMinSlider'),
+        document.getElementById('wlPriceMaxSlider'),
+        document.getElementById('wlPriceFill')
+      );
+      const lbl = document.getElementById('wlPriceRangeLabel');
+      if (lbl) lbl.textContent = `${formatUsd(Math.min(minV, maxV))} – ${formatUsd(Math.max(minV, maxV))} USD`;
+    }
+
+    function setWlPricePreset(minV, maxV) {
+      document.getElementById('wlPriceMinSlider').value = Math.max(PRICE_MIN_LIMIT, minV);
+      document.getElementById('wlPriceMaxSlider').value = Math.min(PRICE_MAX_LIMIT, maxV);
+      syncWlPriceUI();
+    }
+
+    function setWlSearchScope(scope) {
+      const clean = scope === 'regional' ? 'regional' : 'nationwide';
+      document.getElementById('wlSearchScope').value = clean;
+      const btnNat = document.getElementById('btnScopeNationwide');
+      const btnReg = document.getElementById('btnScopeRegional');
+      if (btnNat && btnReg) {
+        if (clean === 'nationwide') {
+          btnNat.className = 'p-2.5 rounded-xl border text-left transition bg-amber-500/20 border-amber-400 text-white';
+          btnReg.className = 'p-2.5 rounded-xl border text-left transition bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500';
+        } else {
+          btnReg.className = 'p-2.5 rounded-xl border text-left transition bg-amber-500/20 border-amber-400 text-white';
+          btnNat.className = 'p-2.5 rounded-xl border text-left transition bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500';
+        }
+      }
+    }
+
+    function applyPortPreset(city, state, zip) {
+      document.getElementById('wlCity').value = city;
+      document.getElementById('wlState').value = state;
+      document.getElementById('wlZip').value = zip;
+    }
+
     function applyPreset(key) {
       const presets = {
         eureka: {
-          name: 'Cadillac Eureka 1960 ($20k–$40k | Deerfield Beach)',
+          name: 'Cadillac Eureka 1960 ($20k–$40k | Nationwide)',
           make: 'Cadillac', model: 'Eureka',
           kw: 'eureka, hearse, ambulance, commercial chassis, flower car, funeral coach',
           ymin: 1960, ymax: 1960, pmin: 20000, pmax: 40000
         },
         mustang: {
-          name: 'Ford Mustang Fastback 1967–1968 ($35k–$65k)',
+          name: 'Ford Mustang Fastback 1967–1968 ($35k–$75k | Nationwide)',
           make: 'Ford', model: 'Mustang',
           kw: 'fastback, gt, gta, 390, 289, bullitt, shelby',
-          ymin: 1967, ymax: 1968, pmin: 35000, pmax: 65000
+          ymin: 1967, ymax: 1968, pmin: 35000, pmax: 75000
         },
         belair: {
-          name: 'Chevrolet Bel Air 1957 Conversível / Hardtop ($35k–$60k)',
+          name: 'Chevrolet Bel Air 1957 Conversível / Hardtop ($35k–$70k)',
           make: 'Chevrolet', model: 'Bel Air',
           kw: 'bel air, belair, nomad, convertible, sport coupe, 2-door hardtop',
-          ymin: 1957, ymax: 1957, pmin: 35000, pmax: 60000
+          ymin: 1957, ymax: 1957, pmin: 35000, pmax: 70000
         },
         corvette: {
-          name: 'Chevrolet Corvette C2 Sting Ray 1963–1967 ($50k–$85k)',
+          name: 'Chevrolet Corvette C2 Sting Ray 1963–1967 ($50k–$110k)',
           make: 'Chevrolet', model: 'Corvette',
           kw: 'sting ray, stingray, coupe, convertible, 327, 427',
-          ymin: 1963, ymax: 1967, pmin: 50000, pmax: 85000
+          ymin: 1963, ymax: 1967, pmin: 50000, pmax: 110000
         },
         porsche: {
-          name: 'Porsche 911 T / E / S 1969–1973 ($60k–$110k)',
+          name: 'Porsche 911 T / E / S 1969–1973 ($60k–$180k)',
           make: 'Porsche', model: '911',
           kw: '911t, 911e, 911s, targa, coupe, air cooled',
-          ymin: 1969, ymax: 1973, pmin: 60000, pmax: 110000
+          ymin: 1969, ymax: 1973, pmin: 60000, pmax: 180000
         }
       };
       const p = presets[key];
@@ -1811,8 +2233,7 @@
       document.getElementById('wlKeywords').value = p.kw;
       document.getElementById('wlYearMin').value = p.ymin;
       document.getElementById('wlYearMax').value = p.ymax;
-      document.getElementById('wlPriceMin').value = p.pmin;
-      document.getElementById('wlPriceMax').value = p.pmax;
+      setWlPricePreset(p.pmin, p.pmax);
     }
 
     function openWatchlistModal(createNew) {
@@ -1831,7 +2252,7 @@
 
       const delBtn = document.getElementById('btnDeleteWatchlist');
       if (createNew) {
-        document.getElementById('wlModalTitle').textContent = 'Nova Pesquisa de Veículo Específico';
+        document.getElementById('wlModalTitle').textContent = 'Nova Pesquisa Nationwide & Leilões';
         delBtn.classList.add('hidden');
         document.getElementById('wlName').value = '';
         document.getElementById('wlClientName').value = '';
@@ -1840,8 +2261,8 @@
         document.getElementById('wlKeywords').value = '';
         document.getElementById('wlYearMin').value = 1960;
         document.getElementById('wlYearMax').value = 1970;
-        document.getElementById('wlPriceMin').value = 20000;
-        document.getElementById('wlPriceMax').value = 50000;
+        setWlPricePreset(15000, 75000);
+        setWlSearchScope('nationwide');
         document.getElementById('wlCity').value = 'Deerfield Beach';
         document.getElementById('wlState').value = 'FL';
         document.getElementById('wlZip').value = '33441';
@@ -1865,8 +2286,11 @@
         document.getElementById('wlKeywords').value = wl.related_keywords || '';
         document.getElementById('wlYearMin').value = wl.year_min || 1960;
         document.getElementById('wlYearMax').value = wl.year_max || 1970;
-        document.getElementById('wlPriceMin').value = wl.price_min || 20000;
-        document.getElementById('wlPriceMax').value = wl.price_max || 50000;
+        setWlPricePreset(
+          Math.max(PRICE_MIN_LIMIT, wl.price_min || 1),
+          Math.min(PRICE_MAX_LIMIT, wl.price_max || 100000)
+        );
+        setWlSearchScope(wl.search_scope || 'nationwide');
         document.getElementById('wlCity').value = wl.target_city || 'Deerfield Beach';
         document.getElementById('wlState').value = wl.target_state || 'FL';
         document.getElementById('wlZip').value = wl.target_zip || '33441';
@@ -1935,18 +2359,18 @@
         document.getElementById('wlYearMin').focus();
         return;
       }
-      if (isNaN(pmin) || pmin < 0) {
-        showConsistencyError('O preço mínimo alvo deve ser maior ou igual a zero.');
+      if (isNaN(pmin) || pmin < 1 || pmin > 1000000) {
+        showConsistencyError('O preço mínimo alvo deve estar entre $1 e $1.000.000 USD.');
         document.getElementById('wlPriceMin').focus();
         return;
       }
-      if (isNaN(pmax) || pmax < 0) {
-        showConsistencyError('O preço máximo alvo deve ser maior ou igual a zero.');
+      if (isNaN(pmax) || pmax < 1 || pmax > 1000000) {
+        showConsistencyError('O preço máximo alvo deve estar entre $1 e $1.000.000 USD.');
         document.getElementById('wlPriceMax').focus();
         return;
       }
       if (pmin > pmax) {
-        showConsistencyError(`Inconsistência Financeira: O preço mínimo ($ ${pmin.toLocaleString('en-US')}) não pode ser maior que o preço máximo ($ ${pmax.toLocaleString('en-US')}).`);
+        showConsistencyError(`Inconsistência Financeira: O preço mínimo (${formatUsd(pmin)}) não pode ser maior que o preço máximo (${formatUsd(pmax)}).`);
         document.getElementById('wlPriceMin').focus();
         return;
       }
@@ -1973,6 +2397,7 @@
         year_max: ymax,
         price_min: pmin,
         price_max: pmax,
+        search_scope: document.getElementById('wlSearchScope').value || 'nationwide',
         target_city: document.getElementById('wlCity').value.trim(),
         target_state: document.getElementById('wlState').value.trim().toUpperCase(),
         target_zip: document.getElementById('wlZip').value.trim(),
@@ -1982,7 +2407,7 @@
         notify_target: document.getElementById('wlNotifyTarget').value,
         notify_only_new_interesting: document.getElementById('wlNotifyOnlyInteresting').checked ? 1 : 0,
         min_alert_score: parseInt(document.getElementById('wlMinAlertScore').value, 10) || 55,
-        sources: ALL_10_SOURCES,
+        sources: ALL_18_SOURCES,
         auto_notify_email: 1,
         auto_notify_whatsapp: 0,
         is_active: 1
@@ -2521,6 +2946,7 @@
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
+      syncDashPriceUI();
       const authed = await checkAuthOnLoad();
       if (authed) {
         await loadDashboard();

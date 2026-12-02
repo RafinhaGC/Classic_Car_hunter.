@@ -9,7 +9,7 @@ import sqlite3
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from app.taxonomy import CANONICAL_MAKES, PORTAL_RULES, resolve_portal_slugs
+from app.taxonomy import ALL_PORTAL_IDS, CANONICAL_MAKES, PORTAL_RULES, resolve_portal_slugs
 
 DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hunter.db")
 
@@ -76,6 +76,7 @@ INTERNAL_MIGRATION_KEYS = {
     "v3_blank_start_done",
     "v4_taxonomy_seeded",
     "v5_taxonomy_10portals_seeded",
+    "v6_taxonomy_18portals_seeded",
     "initial_watchlist_seeded",
     "whatsapp_provider",
     "whatsapp_api_url",
@@ -129,14 +130,15 @@ def init_db() -> None:
                 year_max INTEGER NOT NULL DEFAULT 1960,
                 coachbuilt_year_min INTEGER NOT NULL DEFAULT 1938,
                 coachbuilt_year_max INTEGER NOT NULL DEFAULT 1970,
-                price_min INTEGER NOT NULL DEFAULT 20000,
-                price_max INTEGER NOT NULL DEFAULT 40000,
+                price_min INTEGER NOT NULL DEFAULT 1,
+                price_max INTEGER NOT NULL DEFAULT 100000,
+                search_scope TEXT NOT NULL DEFAULT 'nationwide',
                 target_city TEXT NOT NULL DEFAULT 'Deerfield Beach',
                 target_state TEXT NOT NULL DEFAULT 'FL',
                 target_zip TEXT NOT NULL DEFAULT '33441',
                 target_lat REAL NOT NULL DEFAULT 26.3184,
                 target_lon REAL NOT NULL DEFAULT -80.0998,
-                sources TEXT NOT NULL DEFAULT 'ebay,autotrader,classiccars,hemmings',
+                sources TEXT NOT NULL DEFAULT 'ebay,autotrader,classiccars,hemmings,bringatrailer,classiccom,carscom,cargurus,streetside,carsandbids,mecum,barrettjackson,rmsothebys,bonhams,hagerty,pcarmarket,copart,iaai',
                 interval_minutes INTEGER NOT NULL DEFAULT 240,
                 is_active INTEGER NOT NULL DEFAULT 1,
                 last_run_at TEXT,
@@ -270,6 +272,7 @@ def init_db() -> None:
         )
 
         # Safe migrations for existing watchlists and scan_logs tables
+        _ensure_column(conn, "watchlists", "search_scope", "TEXT NOT NULL DEFAULT 'nationwide'")
         _ensure_column(conn, "watchlists", "owner_partner_id", "INTEGER NOT NULL DEFAULT 1")
         _ensure_column(conn, "watchlists", "notify_target", "TEXT NOT NULL DEFAULT 'owner'")
         _ensure_column(conn, "watchlists", "client_name", "TEXT NOT NULL DEFAULT ''")
@@ -286,13 +289,14 @@ def init_db() -> None:
         _ensure_column(conn, "scan_logs", "interesting_new_listings", "INTEGER NOT NULL DEFAULT 0")
         _ensure_column(conn, "scan_logs", "notifications_sent", "INTEGER NOT NULL DEFAULT 0")
 
-        # Seed default users (Rafael Campos & Marçal Borborema)
+        # Seed default users (Rafael Campos, Marçal Borborema & Rafael Santo)
         rafael_email = os.environ.get("RAFAEL_EMAIL", "").strip() or "rafael-reseach@urbanabrasil.com"
         marcal_email = os.environ.get("MARCAL_EMAIL", "").strip()
+        rafael_santo_email = os.environ.get("RAFAEL_SANTO_EMAIL", "").strip()
+        now = utc_now_iso()
 
         p_count = conn.execute("SELECT COUNT(*) AS cnt FROM partners").fetchone()["cnt"]
         if p_count == 0:
-            now = utc_now_iso()
             conn.execute(
                 """
                 INSERT INTO partners (username, name, role, password_hash, email, whatsapp_phone, notify_email, notify_whatsapp, avatar_color, created_at)
@@ -307,6 +311,13 @@ def init_db() -> None:
                 """,
                 ("marcal", "Marçal Borborema", "Diretor / Gestor", hash_password("123456"), marcal_email, "#38bdf8", now),
             )
+            conn.execute(
+                """
+                INSERT INTO partners (username, name, role, password_hash, email, whatsapp_phone, notify_email, notify_whatsapp, avatar_color, created_at)
+                VALUES (?, ?, ?, ?, ?, '', 1, 0, ?, ?)
+                """,
+                ("rafaelsanto", "Rafael Santo", "Sócio / Pesquisa", hash_password("RafaSanto2026"), rafael_santo_email, "#60a5fa", now),
+            )
         else:
             conn.execute(
                 "UPDATE partners SET username = 'rafael', name = 'Rafael Campos', role = 'Desenvolvedor & Pesquisa', password_hash = ?, email = CASE WHEN email IS NULL OR email = '' THEN ? ELSE email END, whatsapp_phone = '', notify_whatsapp = 0 WHERE id = 1",
@@ -318,8 +329,24 @@ def init_db() -> None:
             if marcal_email:
                 conn.execute("UPDATE partners SET email = ? WHERE id = 2 AND (email IS NULL OR email = '')", (marcal_email,))
 
+            rs_existing = conn.execute(
+                "SELECT id FROM partners WHERE LOWER(username) = 'rafaelsanto' OR LOWER(name) = 'rafael santo'"
+            ).fetchone()
+            if not rs_existing:
+                conn.execute(
+                    """
+                    INSERT INTO partners (username, name, role, password_hash, email, whatsapp_phone, notify_email, notify_whatsapp, avatar_color, created_at)
+                    VALUES (?, ?, ?, ?, ?, '', 1, 0, ?, ?)
+                    """,
+                    ("rafaelsanto", "Rafael Santo", "Sócio / Pesquisa", hash_password("RafaSanto2026"), rafael_santo_email, "#60a5fa", now),
+                )
+            elif rafael_santo_email:
+                conn.execute(
+                    "UPDATE partners SET email = ? WHERE id = ? AND (email IS NULL OR email = '')",
+                    (rafael_santo_email, rs_existing["id"]),
+                )
+
         # Seed default system settings
-        now = utc_now_iso()
         for k, v in DEFAULT_SETTINGS.items():
             conn.execute(
                 "INSERT OR IGNORE INTO system_settings (key, value_json, updated_at) VALUES (?, ?, ?)",
@@ -341,10 +368,29 @@ def init_db() -> None:
             "DELETE FROM system_settings WHERE key IN ('whatsapp_provider', 'whatsapp_api_url', 'whatsapp_api_key', 'whatsapp_instance_id', 'twilio_account_sid', 'twilio_auth_token', 'twilio_from_number')"
         )
 
-        # Seed/refresh standardized taxonomy and 10-portal filter rules
-        v5_tax = conn.execute("SELECT value_json FROM system_settings WHERE key = 'v5_taxonomy_10portals_seeded'").fetchone()
+        # Upgrade legacy watchlists to include all 18 US classified & auction portals
+        all_18_csv = ",".join(ALL_PORTAL_IDS)
+        conn.execute(
+            """
+            UPDATE watchlists SET sources = ?
+            WHERE sources IN (
+                'ebay,autotrader,classiccars,hemmings',
+                'ebay,autotrader,classiccars,hemmings,bringatrailer,classiccom,carscom,cargurus,streetside,carsandbids'
+            )
+            """,
+            (all_18_csv,),
+        )
+        conn.execute(
+            "UPDATE watchlists SET price_min = 1 WHERE price_min < 1"
+        )
+        conn.execute(
+            "UPDATE watchlists SET price_max = 1000000 WHERE price_max > 1000000"
+        )
+
+        # Seed/refresh standardized taxonomy and 18-portal filter rules
+        v6_tax = conn.execute("SELECT value_json FROM system_settings WHERE key = 'v6_taxonomy_18portals_seeded'").fetchone()
         portal_cnt = conn.execute("SELECT COUNT(*) AS cnt FROM portal_filter_rules").fetchone()["cnt"]
-        if not v5_tax or conn.execute("SELECT COUNT(*) AS cnt FROM taxonomy_makes").fetchone()["cnt"] == 0 or portal_cnt < len(PORTAL_RULES):
+        if not v6_tax or conn.execute("SELECT COUNT(*) AS cnt FROM taxonomy_makes").fetchone()["cnt"] == 0 or portal_cnt < len(PORTAL_RULES):
             for m in CANONICAL_MAKES:
                 conn.execute(
                     """
@@ -412,7 +458,7 @@ def init_db() -> None:
                     ),
                 )
             conn.execute(
-                "INSERT OR REPLACE INTO system_settings (key, value_json, updated_at) VALUES ('v5_taxonomy_10portals_seeded', 'true', ?)",
+                "INSERT OR REPLACE INTO system_settings (key, value_json, updated_at) VALUES ('v6_taxonomy_18portals_seeded', 'true', ?)",
                 (now,),
             )
     conn.close()

@@ -87,11 +87,16 @@ def format_email_plain(
     """Create a plain-text report in Portuguese for email body and preview."""
     header = "TESTE DE ALERTA POR E-MAIL • CLASSIC CAR HUNTER" if is_test else "NOVAS OPORTUNIDADES • CLASSIC CAR HUNTER"
     client_tag = f"\nReferência/Demanda: {watchlist.get('client_name')}" if watchlist.get("client_name") else ""
+    scope_label = (
+        "Nationwide (Todos os 50 Estados dos EUA)"
+        if (watchlist.get("search_scope") or "nationwide") == "nationwide"
+        else "Regional"
+    )
     lines = [
         header,
         f"Olá {user.get('name', 'Usuário')}, o sistema encontrou atualizações para a pesquisa:",
         f"Pesquisa: {watchlist.get('name')}{client_tag}",
-        f"Base EUA: {watchlist.get('target_city', 'Deerfield Beach')}, {watchlist.get('target_state', 'FL')} ({watchlist.get('target_zip', '33441')})",
+        f"Abrangência: {scope_label} • Porto Base Frete: {watchlist.get('target_city', 'Deerfield Beach')}, {watchlist.get('target_state', 'FL')} ({watchlist.get('target_zip', '33441')})",
         "----------------------------------------",
     ]
 

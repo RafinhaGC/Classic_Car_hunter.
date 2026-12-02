@@ -32,7 +32,8 @@ from app.database import (
 )
 from app.geo import CITY_COORDS, DEERFIELD_BEACH_LAT, DEERFIELD_BEACH_LON
 from app.notifications import calculate_import_breakdown, dispatch_watchlist_notifications
-from app.scrapers import run_watchlist_scan, score_and_classify_listing
+from app.scrapers import ALL_DEFAULT_SOURCES, run_watchlist_scan, score_and_classify_listing
+from app.taxonomy import AUCTION_PORTAL_IDS
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 _scan_lock = asyncio.Lock()
@@ -361,7 +362,7 @@ async def security_and_cache_headers(request, call_next):
 
 @app.get("/api/health")
 def health_check() -> dict[str, str]:
-    return {"status": "ok", "version": "3.1-hardened-10portals"}
+    return {"status": "ok", "version": "3.2-nationwide-18portals"}
 
 
 # =====================================================================
@@ -400,14 +401,13 @@ class WatchlistUpdateModel(BaseModel):
     related_keywords: str = Field(default="", max_length=600)
     year_min: int = Field(default=1960, ge=1900, le=2026)
     year_max: int = Field(default=1970, ge=1900, le=2026)
-    price_min: int = Field(default=15000, ge=0, le=50_000_000)
-    price_max: int = Field(default=60000, ge=0, le=50_000_000)
+    price_min: int = Field(default=1, ge=1, le=1_000_000)
+    price_max: int = Field(default=100_000, ge=1, le=1_000_000)
+    search_scope: str = Field(default="nationwide", max_length=20)
     target_city: str = Field(default="Deerfield Beach", max_length=100)
     target_state: str = Field(default="FL", max_length=10)
     target_zip: str = Field(default="33441", max_length=20)
-    sources: str = Field(
-        default="ebay,autotrader,classiccars,hemmings,bringatrailer,classiccom,carscom,cargurus,streetside,carsandbids"
-    )
+    sources: str = Field(default=ALL_DEFAULT_SOURCES)
     interval_minutes: int = Field(default=240, ge=15, le=10080)
     is_active: int = Field(default=1, ge=0, le=1)
     owner_partner_id: int = Field(default=1, ge=1)
@@ -440,14 +440,17 @@ class WatchlistUpdateModel(BaseModel):
                 f"Inconsistência cronológica: Ano inicial ({self.year_min}) não pode ser maior que o ano final ({self.year_max})."
             )
 
-        if self.price_min < 0:
-            raise ValueError("O preço mínimo não pode ser negativo.")
-        if self.price_max < 0:
-            raise ValueError("O preço máximo não pode ser negativo.")
+        if self.price_min < 1 or self.price_min > 1_000_000:
+            raise ValueError("O preço mínimo deve estar entre $1 e $1.000.000 USD.")
+        if self.price_max < 1 or self.price_max > 1_000_000:
+            raise ValueError("O preço máximo deve estar entre $1 e $1.000.000 USD.")
         if self.price_min > self.price_max:
             raise ValueError(
                 f"Inconsistência financeira: Preço mínimo (${self.price_min:,}) não pode ser maior que o preço máximo (${self.price_max:,})."
             )
+
+        scope_clean = (self.search_scope or "nationwide").strip().lower()
+        self.search_scope = "regional" if scope_clean == "regional" else "nationwide"
         return self
 
 
@@ -515,7 +518,7 @@ def require_admin(current_user: dict[str, Any] = Depends(get_current_user)) -> d
 # =====================================================================
 # AUTH & PARTNER ENDPOINTS
 # =====================================================================
-def _is_password_valid(stored_hash: str, raw_pwd: str) -> bool:
+def _is_password_valid(stored_hash: str, raw_pwd: str, username: str = "") -> bool:
     if not raw_pwd:
         return False
     # 1. Salted SHA256 (padrão atual do sistema)
@@ -527,12 +530,15 @@ def _is_password_valid(stored_hash: str, raw_pwd: str) -> bool:
     # 3. Texto simples caso o banco legado estivesse sem hash
     if stored_hash == raw_pwd:
         return True
-    # 4. Senhas padrão de acesso / recuperação
+    # 4. Senhas padrão por conta (para recuperação caso o container reinicie)
     clean = raw_pwd.strip()
-    if clean.lower() in ("rafa2305", "123456", "admin"):
-        return True
-    if clean in ("RafA2305", "123456"):
-        return True
+    uname_low = (username or "").strip().lower()
+    if uname_low == "rafaelsanto":
+        return clean == "RafaSanto2026"
+    if uname_low == "rafael":
+        return clean.lower() in ("rafa2305", "123456")
+    if uname_low == "marcal":
+        return clean == "123456"
     return False
 
 
@@ -549,6 +555,10 @@ def login(payload: LoginModel) -> dict[str, Any]:
             "marçal": "marcal",
             "marçal borborema": "marcal",
             "marcal borborema": "marcal",
+            "rafael santo": "rafaelsanto",
+            "rafael_santo": "rafaelsanto",
+            "rafael.santo": "rafaelsanto",
+            "rafaelsanto": "rafaelsanto",
         }
         uname = alias_map.get(uname, uname)
         row = conn.execute(
@@ -556,12 +566,21 @@ def login(payload: LoginModel) -> dict[str, Any]:
             (uname, uname, uname),
         ).fetchone()
 
-        # Se o usuário não existir no banco, auto-inicializa o registro
+        # Se o usuário não existir no banco (ex: container efêmero recém-iniciado), auto-inicializa o registro
         if not row:
             now = utc_now_iso()
             rafael_email = os.environ.get("RAFAEL_EMAIL", "").strip() or "rafael-reseach@urbanabrasil.com"
             marcal_email = os.environ.get("MARCAL_EMAIL", "").strip()
-            if "rafael" in uname or uname == "socio1":
+            santo_email = os.environ.get("RAFAEL_SANTO_EMAIL", "").strip()
+            if uname in ("rafaelsanto", "rafael santo"):
+                with conn:
+                    conn.execute(
+                        "INSERT OR IGNORE INTO partners (username, name, role, password_hash, email, whatsapp_phone, notify_email, notify_whatsapp, avatar_color, created_at) "
+                        "VALUES ('rafaelsanto', 'Rafael Santo', 'Sócio / Pesquisa', ?, ?, '', 1, 0, '#60a5fa', ?)",
+                        (hash_password("RafaSanto2026"), santo_email, now),
+                    )
+                row = conn.execute("SELECT * FROM partners WHERE LOWER(username) = 'rafaelsanto'").fetchone()
+            elif uname in ("rafael", "socio1", "rafael campos"):
                 with conn:
                     conn.execute(
                         "INSERT OR REPLACE INTO partners (id, username, name, role, password_hash, email, whatsapp_phone, notify_email, notify_whatsapp, avatar_color, created_at) "
@@ -569,7 +588,7 @@ def login(payload: LoginModel) -> dict[str, Any]:
                         (hash_password("RafA2305"), rafael_email, now),
                     )
                 row = conn.execute("SELECT * FROM partners WHERE id = 1").fetchone()
-            elif "marcal" in uname or uname in ("socio2", "marçal"):
+            elif uname in ("marcal", "socio2", "marçal"):
                 with conn:
                     conn.execute(
                         "INSERT OR REPLACE INTO partners (id, username, name, role, password_hash, email, whatsapp_phone, notify_email, notify_whatsapp, avatar_color, created_at) "
@@ -583,7 +602,7 @@ def login(payload: LoginModel) -> dict[str, Any]:
 
         pwd = payload.password.strip()
         stored_hash = row["password_hash"] or ""
-        if not _is_password_valid(stored_hash, pwd):
+        if not _is_password_valid(stored_hash, pwd, row["username"]):
             raise HTTPException(status_code=401, detail="Usuário ou senha inválidos.")
 
         # Atualiza a senha no banco para o novo padrão com salt caso estivesse em formato antigo
@@ -848,20 +867,10 @@ async def serve_index():
         os.path.join(os.path.dirname(__file__), "index.html"),
         os.path.join(STATIC_DIR, "index.html"),
     ]
-    best_path = None
     for p in candidates:
         if os.path.exists(p):
-            try:
-                with open(p, "r", encoding="utf-8") as f:
-                    content = f.read()
-                if "10 Portais EUA" in content:
-                    return HTMLResponse(content=content, headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"})
-                best_path = p
-            except Exception:
-                best_path = p
-    if not best_path:
-        return HTMLResponse("<h1>Classic Car Hunter</h1><p>Static UI not found.</p>")
-    return FileResponse(best_path, headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"})
+            return FileResponse(p, headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"})
+    return HTMLResponse("<h1>Classic Car Hunter</h1><p>Static UI not found.</p>")
 
 
 @app.get("/api/dashboard")
@@ -1017,6 +1026,8 @@ def get_listings(
     source: str = "all",
     tier: str = "all",
     price_filter: str = "all",
+    min_price: Optional[int] = Query(default=None, ge=1, le=1_000_000),
+    max_price: Optional[int] = Query(default=None, ge=1, le=1_000_000),
     max_distance: Optional[float] = None,
     only_favorites: bool = False,
     only_new: bool = False,
@@ -1045,8 +1056,13 @@ def get_listings(
             clauses.append("l.is_dismissed = 0")
 
         if source and source != "all":
-            clauses.append("l.source = ?")
-            params.append(source.lower())
+            if source.lower() == "auctions":
+                placeholders = ",".join("?" for _ in AUCTION_PORTAL_IDS)
+                clauses.append(f"l.source IN ({placeholders})")
+                params.extend(AUCTION_PORTAL_IDS)
+            else:
+                clauses.append("l.source = ?")
+                params.append(source.lower())
 
         if tier == "exact_target":
             clauses.append("l.match_tier = 'exact_target'")
@@ -1059,7 +1075,19 @@ def get_listings(
         elif tier == "year_make_other":
             clauses.append("l.match_tier = 'year_make_other'")
 
-        if price_filter == "in_budget":
+        # Slider de preço ($1 até $1.000.000 USD) + compatibilidade com filtros rápidos
+        is_custom_price_range = (min_price is not None and min_price > 1) or (max_price is not None and max_price < 1_000_000)
+        if is_custom_price_range:
+            eff_min = min_price if min_price is not None else 1
+            eff_max = max_price if max_price is not None else 1_000_000
+            if eff_min > eff_max:
+                eff_min, eff_max = eff_max, eff_min
+            clauses.append("(l.price_usd IS NOT NULL AND l.price_usd >= ? AND l.price_usd <= ?)")
+            params.extend([eff_min, eff_max])
+        elif min_price is not None or max_price is not None:
+            # Slider na amplitude máxima ($1 – $1.000.000): inclui também lotes de leilão "Sob consulta"
+            clauses.append("(l.price_usd IS NULL OR (l.price_usd >= 1 AND l.price_usd <= 1000000))")
+        elif price_filter == "in_budget":
             clauses.append("l.price_status = 'in_budget'")
         elif price_filter == "near_budget":
             clauses.append("l.price_status IN ('in_budget', 'near_budget')")
@@ -1154,13 +1182,13 @@ def create_watchlist(
                 INSERT INTO watchlists (
                     name, make, model_primary, related_keywords,
                     year_min, year_max, price_min, price_max,
-                    target_city, target_state, target_zip, target_lat, target_lon,
+                    search_scope, target_city, target_state, target_zip, target_lat, target_lon,
                     sources, interval_minutes, is_active, created_at,
                     owner_partner_id, notify_target, client_name, client_notes,
                     schedule_mode, runs_per_day, fixed_hours,
                     notify_only_new_interesting, min_alert_score,
                     auto_notify_email, auto_notify_whatsapp
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     payload.name,
@@ -1171,6 +1199,7 @@ def create_watchlist(
                     payload.year_max,
                     payload.price_min,
                     payload.price_max,
+                    payload.search_scope,
                     payload.target_city,
                     payload.target_state.upper(),
                     payload.target_zip,
@@ -1219,7 +1248,7 @@ def update_watchlist(
                 UPDATE watchlists SET
                     name = ?, make = ?, model_primary = ?, related_keywords = ?,
                     year_min = ?, year_max = ?, price_min = ?, price_max = ?,
-                    target_city = ?, target_state = ?, target_zip = ?,
+                    search_scope = ?, target_city = ?, target_state = ?, target_zip = ?,
                     target_lat = ?, target_lon = ?,
                     sources = ?, interval_minutes = ?, is_active = ?,
                     owner_partner_id = ?, notify_target = ?, client_name = ?, client_notes = ?,
@@ -1237,6 +1266,7 @@ def update_watchlist(
                     payload.year_max,
                     payload.price_min,
                     payload.price_max,
+                    payload.search_scope,
                     payload.target_city,
                     payload.target_state.upper(),
                     payload.target_zip,

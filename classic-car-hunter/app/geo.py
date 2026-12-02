@@ -98,14 +98,29 @@ CITY_COORDS: dict[str, Tuple[float, float]] = {
     ("boston", "MA"): (42.3601, -71.0589),
     ("phoenix", "AZ"): (33.4484, -112.0740),
     ("scottsdale", "AZ"): (33.4942, -111.9261),
+    ("glendale", "AZ"): (33.5387, -112.1860),
     ("las vegas", "NV"): (36.1699, -115.1398),
+    ("reno", "NV"): (39.5296, -119.8138),
     ("los angeles", "CA"): (34.0522, -118.2437),
+    ("long beach", "CA"): (33.7701, -118.1937),
+    ("anaheim", "CA"): (33.8366, -117.9143),
+    ("monterey", "CA"): (36.6002, -121.8947),
+    ("carmel", "CA"): (36.5552, -121.9233),
     ("san diego", "CA"): (32.7157, -117.1611),
     ("san francisco", "CA"): (37.7749, -122.4194),
     ("sacramento", "CA"): (38.5816, -121.4944),
     ("portland", "OR"): (45.5152, -122.6784),
     ("seattle", "WA"): (47.6062, -122.3321),
     ("denver", "CO"): (39.7392, -104.9903),
+    ("salt lake city", "UT"): (40.7608, -111.8910),
+    ("minneapolis", "MN"): (44.9778, -93.2650),
+    ("harrisburg", "PA"): (40.2732, -76.8867),
+    ("baltimore", "MD"): (39.2904, -76.6122),
+    ("newark", "NJ"): (40.7357, -74.1724),
+    ("chattanooga", "TN"): (35.0456, -85.3097),
+    ("palm beach", "FL"): (26.7056, -80.0364),
+    ("amelia island", "FL"): (30.6697, -81.4626),
+    ("fernandina beach", "FL"): (30.6697, -81.4626),
 }
 
 # State centroids as fallback
@@ -240,6 +255,33 @@ def parse_location_parts(raw_location: str) -> Tuple[Optional[str], Optional[str
             city = parts[0]
 
     return city, state_code, zip_code
+
+
+def resolve_reference_coords(
+    city: Optional[str] = None,
+    state: Optional[str] = None,
+    zip_code: Optional[str] = None,
+    fallback_lat: float = DEERFIELD_BEACH_LAT,
+    fallback_lon: float = DEERFIELD_BEACH_LON,
+) -> Tuple[float, float]:
+    """Resolve US port/city/state/ZIP coordinates for inland towing distance calculations."""
+    st = (state or "").strip()
+    if len(st) > 2:
+        st = STATE_NAME_TO_CODE.get(st.lower(), st[:2].upper())
+    else:
+        st = st.upper()
+    ct = (city or "").strip().lower()
+    zp = (zip_code or "").strip()
+
+    if ct and st and (ct, st) in CITY_COORDS:
+        return CITY_COORDS[(ct, st)]
+    if zp and len(zp) >= 3 and zp[:3] in FL_ZIP3_COORDS:
+        if zp == "33441":
+            return (DEERFIELD_BEACH_LAT, DEERFIELD_BEACH_LON)
+        return FL_ZIP3_COORDS[zp[:3]]
+    if st and st in STATE_COORDS:
+        return STATE_COORDS[st]
+    return (fallback_lat, fallback_lon)
 
 
 def estimate_distance_from_deerfield(

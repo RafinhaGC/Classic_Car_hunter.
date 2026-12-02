@@ -1172,9 +1172,151 @@ PORTAL_RULES: list[dict[str, Any]] = [
         "param_year": "Query q={year} ou start_year/end_year",
         "param_price_min": "N/A (leilão)",
         "param_price_max": "N/A (leilão)",
-        "param_zip": "N/A",
+        "param_zip": "Nationwide EUA",
         "notes": "Focado em clássicos modernos, esportivos e colecionáveis; busca via query unificada q=.",
     },
+    {
+        "portal_id": "mecum",
+        "portal_name": "Mecum Auctions",
+        "category_scope": "Live & Online Collector Car Auctions (Maior dos EUA)",
+        "filter_hierarchy": "Categoria (Cars) > Ano > Marca > Modelo > Versão (q)",
+        "endpoint_type": "Lot Search + Next.js Hydration",
+        "url_template": "https://www.mecum.com/lots/?configure[filters]=taxonomies.run_type:Cars&q={year}+{make}+{model}+{trim}",
+        "param_make": "Query q={make} ou facet make",
+        "param_model": "Query q={model} ou facet model",
+        "param_trim": "Query q={trim}",
+        "param_year": "Query q={year} ou year range",
+        "param_price_min": "estimate_low (leilão)",
+        "param_price_max": "estimate_high (leilão)",
+        "param_zip": "Nationwide Auction Venues (Kissimmee FL, Indy, Dallas, Las Vegas, Monterey)",
+        "notes": "Maior leiloeira presencial de muscle cars e clássicos dos EUA; taxonomia run_type:Cars descarta Road Art/memorabilia.",
+    },
+    {
+        "portal_id": "barrettjackson",
+        "portal_name": "Barrett-Jackson Auctions",
+        "category_scope": "No-Reserve Collector Car Auctions",
+        "filter_hierarchy": "Evento/Docket > Ano > Marca > Modelo > Versão",
+        "endpoint_type": "Docket Search + JSON State",
+        "url_template": "https://www.barrett-jackson.com/search?q={year}+{make}+{model}+{trim}",
+        "param_make": "Query q={make} ou Make",
+        "param_model": "Query q={model} ou Model",
+        "param_trim": "Query q={trim}",
+        "param_year": "Query q={year} ou Year",
+        "param_price_min": "N/A (leilão No-Reserve)",
+        "param_price_max": "N/A (leilão No-Reserve)",
+        "param_zip": "Nationwide (Scottsdale AZ, Palm Beach FL, Las Vegas NV)",
+        "notes": "Especialista em leilões sem reserva (No-Reserve) de clássicos americanos e restomods.",
+    },
+    {
+        "portal_id": "rmsothebys",
+        "portal_name": "RM Sotheby's",
+        "category_scope": "Blue-Chip Classic & Collector Auctions",
+        "filter_hierarchy": "Categoria (Cars) > Marca > Modelo > Ano > Versão",
+        "endpoint_type": "Search Query + Lot Cards",
+        "url_template": "https://rmsothebys.com/en/search?q={year}+{make}+{model}+{trim}&category=Cars",
+        "param_make": "Query q={make}",
+        "param_model": "Query q={model}",
+        "param_trim": "Query q={trim}",
+        "param_year": "Query q={year}",
+        "param_price_min": "estimate_min",
+        "param_price_max": "estimate_max",
+        "param_zip": "Nationwide (Amelia Island FL, Miami FL, Monterey CA, Arizona)",
+        "notes": "Principal casa de leilões de clássicos raros, europeus e americanos de coleção nos EUA.",
+    },
+    {
+        "portal_id": "bonhams",
+        "portal_name": "Bonhams Cars",
+        "category_scope": "Collector Motorcar Auctions & Online Market",
+        "filter_hierarchy": " Departamento (Motor Cars) > Marca > Modelo > Ano",
+        "endpoint_type": "Lot Search API + JSON-LD",
+        "url_template": "https://cars.bonhams.com/search/?q={year}+{make}+{model}+{trim}",
+        "param_make": "Query q={make}",
+        "param_model": "Query q={model}",
+        "param_trim": "Query q={trim}",
+        "param_year": "Query q={year}",
+        "param_price_min": "low_estimate",
+        "param_price_max": "high_estimate",
+        "param_zip": "Nationwide EUA (Amelia Island, Quail/Monterey, Scottsdale & Online)",
+        "notes": "Reúne leilões presenciais tradicionais e leilões online contínuos (Bonhams Cars Online) nos EUA.",
+    },
+    {
+        "portal_id": "hagerty",
+        "portal_name": "Hagerty Marketplace",
+        "category_scope": "Hagerty Online Auctions & Broad Arrow",
+        "filter_hierarchy": "Tipo (Auctions) > Ano > Marca > Modelo > Versão",
+        "endpoint_type": "Next.js Marketplace Search",
+        "url_template": "https://www.hagerty.com/marketplace/search?q={year}+{make}+{model}+{trim}&type=auctions",
+        "param_make": "Query q={make} ou make={make_slug}",
+        "param_model": "Query q={model} ou model={model_slug}",
+        "param_trim": "Query q={trim}",
+        "param_year": "Query q={year} ou yearFrom/yearTo",
+        "param_price_min": "priceFrom",
+        "param_price_max": "priceTo",
+        "param_zip": "Nationwide EUA",
+        "notes": "Plataforma oficial de leilões da maior seguradora e avaliadora de carros clássicos dos EUA (Hagerty Valuation).",
+    },
+    {
+        "portal_id": "pcarmarket",
+        "portal_name": "PCarMarket Auctions",
+        "category_scope": "Porsche, Exotic & Classic Enthusiast Auctions",
+        "filter_hierarchy": "Busca de Lotes (q) > Marca > Modelo > Ano",
+        "endpoint_type": "Auction Search + HTML/JSON Cards",
+        "url_template": "https://www.pcarmarket.com/auction/search/?q={year}+{make}+{model}+{trim}",
+        "param_make": "Query q={make}",
+        "param_model": "Query q={model}",
+        "param_trim": "Query q={trim}",
+        "param_year": "Query q={year}",
+        "param_price_min": "N/A (lance atual)",
+        "param_price_max": "N/A (lance atual)",
+        "param_zip": "Nationwide EUA",
+        "notes": "Forte referência em leilões online nos EUA para Porsche (356, 911, 912), europeus e muscle cars.",
+    },
+    {
+        "portal_id": "copart",
+        "portal_name": "Copart Auto Auctions",
+        "category_scope": "Nationwide Auto, Classic & Restoration Auctions",
+        "filter_hierarchy": "Query Livre / Categoria Classics > Marca > Modelo > Ano",
+        "endpoint_type": "Lot Search Inventory",
+        "url_template": "https://www.copart.com/lotSearchResults?free=true&query={year}+{make}+{model}+{trim}",
+        "param_make": "query={make} ou /popular/make/{make_slug}",
+        "param_model": "query={model}",
+        "param_trim": "query={trim}",
+        "param_year": "query={year}",
+        "param_price_min": "current_bid / buy_it_now",
+        "param_price_max": "current_bid / buy_it_now",
+        "param_zip": "200+ Pátios Nationwide nos 50 Estados dos EUA",
+        "notes": "Maior leilão automotivo dos EUA; excelente para projetos de restauração, barn finds e clássicos Clean Title.",
+    },
+    {
+        "portal_id": "iaai",
+        "portal_name": "IAAI Auctions",
+        "category_scope": "Insurance & Specialty Vehicle Auctions Nationwide",
+        "filter_hierarchy": "Keyword Search > Ano > Marca > Modelo > Versão",
+        "endpoint_type": "Inventory Search + Vehicle Details",
+        "url_template": "https://www.iaai.com/Search?Keyword={year}+{make}+{model}+{trim}",
+        "param_make": "Keyword={make}",
+        "param_model": "Keyword={model}",
+        "param_trim": "Keyword={trim}",
+        "param_year": "Keyword={year}",
+        "param_price_min": "current_bid / buy_now",
+        "param_price_max": "current_bid / buy_now",
+        "param_zip": "Pátios Nationwide em todos os estados dos EUA",
+        "notes": "Leilões nacionais de seguradoras e frotas especiais nos EUA, incluindo veículos íntegros (Run & Drive) e clássicos.",
+    },
+]
+
+ALL_PORTAL_IDS: list[str] = [r["portal_id"] for r in PORTAL_RULES]
+AUCTION_PORTAL_IDS: list[str] = [
+    "bringatrailer",
+    "carsandbids",
+    "mecum",
+    "barrettjackson",
+    "rmsothebys",
+    "bonhams",
+    "hagerty",
+    "pcarmarket",
+    "copart",
+    "iaai",
 ]
 
 
@@ -1226,7 +1368,7 @@ def resolve_portal_slugs(make_input: str, model_input: str) -> dict[str, dict[st
         "slug": normalize_slug(clean_model),
     }
 
-    portals = ["ebay", "hemmings", "classiccars", "autotrader", "bringatrailer", "classiccom", "carscom", "cargurus", "streetside", "carsandbids"]
+    portals = ALL_PORTAL_IDS
 
     if make_obj:
         for p in portals:
@@ -1239,10 +1381,10 @@ def resolve_portal_slugs(make_input: str, model_input: str) -> dict[str, dict[st
                 model_res[p] = model_obj.get("portal_slugs", {}).get(p, model_obj["slug"])
         else:
             for p in portals:
-                model_res[p] = normalize_slug(clean_model)
+                model_res[p] = clean_model if p in ("ebay", "cargurus") else normalize_slug(clean_model)
     else:
         for p in portals:
-            make_res[p] = normalize_slug(clean_make)
-            model_res[p] = normalize_slug(clean_model)
+            make_res[p] = clean_make if p in ("ebay", "cargurus") else normalize_slug(clean_make)
+            model_res[p] = clean_model if p in ("ebay", "cargurus") else normalize_slug(clean_model)
 
     return {"make": make_res, "model": model_res}
