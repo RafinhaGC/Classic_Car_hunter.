@@ -148,7 +148,7 @@ def init_db() -> None:
                 notify_target TEXT NOT NULL DEFAULT 'owner',
                 client_name TEXT NOT NULL DEFAULT '',
                 client_notes TEXT NOT NULL DEFAULT '',
-                schedule_mode TEXT NOT NULL DEFAULT 'times_per_day',
+                schedule_mode TEXT NOT NULL DEFAULT 'manual_only',
                 runs_per_day INTEGER NOT NULL DEFAULT 3,
                 fixed_hours TEXT NOT NULL DEFAULT '08:00,14:00,20:00',
                 notify_only_new_interesting INTEGER NOT NULL DEFAULT 1,
@@ -278,7 +278,7 @@ def init_db() -> None:
         _ensure_column(conn, "watchlists", "notify_target", "TEXT NOT NULL DEFAULT 'owner'")
         _ensure_column(conn, "watchlists", "client_name", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "watchlists", "client_notes", "TEXT NOT NULL DEFAULT ''")
-        _ensure_column(conn, "watchlists", "schedule_mode", "TEXT NOT NULL DEFAULT 'times_per_day'")
+        _ensure_column(conn, "watchlists", "schedule_mode", "TEXT NOT NULL DEFAULT 'manual_only'")
         _ensure_column(conn, "watchlists", "runs_per_day", "INTEGER NOT NULL DEFAULT 3")
         _ensure_column(conn, "watchlists", "fixed_hours", "TEXT NOT NULL DEFAULT '08:00,14:00,20:00'")
         _ensure_column(conn, "watchlists", "notify_only_new_interesting", "INTEGER NOT NULL DEFAULT 1")

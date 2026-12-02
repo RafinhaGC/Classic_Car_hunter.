@@ -207,7 +207,7 @@ def _is_watchlist_due(wl: dict[str, Any]) -> bool:
     """Determine if an active watchlist is due for a scheduled scan based on times_per_day or fixed_hours."""
     if not wl.get("is_active", 1):
         return False
-    mode = (wl.get("schedule_mode") or "times_per_day").lower()
+    mode = (wl.get("schedule_mode") or "manual_only").lower()
     if mode == "manual_only":
         return False
 
@@ -414,7 +414,7 @@ class WatchlistUpdateModel(BaseModel):
     notify_target: str = Field(default="owner")
     client_name: str = Field(default="", max_length=160)
     client_notes: str = Field(default="", max_length=1000)
-    schedule_mode: str = Field(default="times_per_day")
+    schedule_mode: str = Field(default="manual_only")
     runs_per_day: int = Field(default=3, ge=1, le=24)
     fixed_hours: str = Field(default="08:00,14:00,20:00", max_length=120)
     notify_only_new_interesting: int = Field(default=1, ge=0, le=1)
