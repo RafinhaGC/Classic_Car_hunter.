@@ -133,6 +133,78 @@ def is_likely_part_or_memorabilia(title: str, price_usd: Optional[int], is_aucti
     return False
 
 
+MODEL_SYNONYMS_MAP: dict[str, list[str]] = {
+    "e-type": ["e-type", "e type", "xke", "xk-e"],
+    "sl-class": ["sl", "190sl", "230sl", "250sl", "280sl", "300sl", "380sl", "450sl", "500sl", "560sl", "sl320", "sl500", "sl55", "sl600", "sl63", "sl65"],
+    "g-class": ["g-class", "g500", "g55", "g63", "g300", "280ge", "300gd", "g-wagen", "gelandewagen"],
+    "3 series": ["3 series", "318", "320", "323", "325", "328", "330", "335", "e21", "e30", "e36", "e46"],
+    "5 series": ["5 series", "525", "528", "530", "533", "535", "540", "e12", "e28", "e34", "e39"],
+    "6 series": ["6 series", "630", "633", "635", "m6", "e24"],
+    "8 series": ["8 series", "840", "850", "e31"],
+    "eureka": ["eureka", "hearse", "ambulance", "funeral", "miller", "superior", "flower car", "commercial"],
+    "miller-meteor": ["miller", "meteor", "superior", "hearse", "ambulance", "funeral", "ecto"],
+    "beetle": ["beetle", "bug", "super beetle", "fusca"],
+    "bus": ["bus", "type 2", "transporter", "kombi", "samba", "westfalia", "vanagon", "microbus"],
+}
+
+
+def _sample_generation_years(y_min: int, y_max: int, max_count: int = 4) -> list[int]:
+    """Pick representative years inside [y_min, y_max] for portal search URLs."""
+    if y_min >= y_max:
+        return [y_min]
+    span = y_max - y_min + 1
+    if span <= max_count:
+        return list(range(y_min, y_max + 1))
+    step = (y_max - y_min) / float(max_count - 1)
+    return sorted({int(round(y_min + i * step)) for i in range(max_count)})
+
+
+def _matches_watchlist_generation_and_model(
+    title: str,
+    year: Optional[int],
+    watchlist: dict[str, Any],
+    extra_text: str = "",
+) -> bool:
+    """Strictly enforce that a scraped vehicle belongs to the requested generation [year_min..year_max] and target model."""
+    y_min = int(watchlist.get("year_min", 1900))
+    y_max = int(watchlist.get("year_max", 2026))
+    if y_min > y_max:
+        y_min, y_max = y_max, y_min
+
+    eff_year = year or extract_year_from_text(f"{title} {extra_text}")
+    if eff_year is None or not (y_min <= eff_year <= y_max):
+        return False
+
+    raw_model = (watchlist.get("model_primary") or "").strip().lower()
+    if not raw_model:
+        return True
+
+    haystack = f"{title} {extra_text}".lower()
+    haystack_compact = re.sub(r"[\s\-_/']", "", haystack)
+
+    tokens: list[str] = []
+    for part in raw_model.split("/"):
+        p = part.strip()
+        if not p:
+            continue
+        tokens.append(p)
+        p_clean = p.lstrip("'")
+        if p_clean != p:
+            tokens.append(p_clean)
+        for syn_key, syns in MODEL_SYNONYMS_MAP.items():
+            if syn_key in p:
+                tokens.extend(syns)
+
+    for tok in tokens:
+        if tok in haystack:
+            return True
+        tok_compact = re.sub(r"[\s\-_/']", "", tok)
+        if len(tok_compact) >= 2 and tok_compact in haystack_compact:
+            return True
+
+    return False
+
+
 def score_and_classify_listing(
     item: dict[str, Any],
     watchlist: dict[str, Any],
@@ -311,9 +383,11 @@ def scrape_classiccars(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
     urls = []
     if primary_slug:
         urls.append(f"https://classiccars.com/listings/find/{year_segment}/{make_slug}/{primary_slug}")
-    urls.append(f"https://classiccars.com/listings/find/{year_segment}/{make_slug}")
     if "hearse" in related_raw or primary_slug in ("eureka", "hearse"):
-        urls.append(f"https://classiccars.com/listings/find/all-years/{make_slug}/hearse")
+        urls.append(f"https://classiccars.com/listings/find/{year_segment}/{make_slug}/hearse")
+        urls.append(f"https://classiccars.com/listings/find/{year_segment}/{make_slug}")
+    elif not primary_slug:
+        urls.append(f"https://classiccars.com/listings/find/{year_segment}/{make_slug}")
 
     results: dict[str, dict[str, Any]] = {}
     session = _get_chrome_session()
@@ -401,6 +475,8 @@ def scrape_classiccars(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
                 seller_info = seller_el.get_text(" ", strip=True) if seller_el else "ClassicCars.com"
 
                 year = extract_year_from_text(str(ld_data.get("modelDate") or title))
+                if not _matches_watchlist_generation_and_model(title, year, watchlist, str(ld_data.get("model") or "")):
+                    continue
 
                 item = {
                     "id": _make_listing_id(watchlist["id"], "classiccars", str(sku)),
@@ -439,18 +515,21 @@ def scrape_autotrader(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
     make_slug = slugs["make"]["autotrader"]
     model_slug = slugs["model"]["autotrader"]
     y_min = int(watchlist.get("year_min", 1960))
-    primary_kw = (watchlist.get("model_primary") or "").strip().lower()
+    y_max = int(watchlist.get("year_max", y_min))
+    gen_years = _sample_generation_years(y_min, y_max, max_count=3)
+    primary_kw = (watchlist.get("model_primary") or "").split("/")[0].strip().lower()
     related_kws = [k.strip().lower() for k in (watchlist.get("related_keywords") or "").split(",") if k.strip()]
 
     urls = []
     if model_slug and model_slug != make_slug:
-        urls.append(f"https://classics.autotrader.com/classic-cars-for-sale/{y_min}-{make_slug}_{model_slug}-for-sale")
-        urls.append(f"https://classics.autotrader.com/classic-cars-for-sale/{make_slug}_{model_slug}-for-sale")
-    urls.append(f"https://classics.autotrader.com/classic-cars-for-sale/{y_min}-{make_slug}-for-sale")
-    if primary_kw:
-        urls.append(f"https://classics.autotrader.com/classic-cars-for-sale/{make_slug}-for-sale?keyword={quote_plus(primary_kw)}")
-    for rkw in related_kws[:2]:
-        if rkw != primary_kw:
+        for yr in gen_years:
+            urls.append(f"https://classics.autotrader.com/classic-cars-for-sale/{yr}-{make_slug}_{model_slug}-for-sale")
+        urls.append(f"https://classics.autotrader.com/classic-cars-for-sale/{make_slug}_{model_slug}-for-sale?year_from={y_min}&year_to={y_max}")
+    else:
+        for yr in gen_years:
+            urls.append(f"https://classics.autotrader.com/classic-cars-for-sale/{yr}-{make_slug}-for-sale")
+    if primary_kw and primary_kw in ("eureka", "hearse"):
+        for rkw in (related_kws or ["hearse", "ambulance"])[:2]:
             urls.append(f"https://classics.autotrader.com/classic-cars-for-sale/{make_slug}-for-sale?keyword={quote_plus(rkw)}")
 
     results: dict[str, dict[str, Any]] = {}
@@ -493,11 +572,8 @@ def scrape_autotrader(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
                 v_year = extract_year_from_text(str(v.get("year") or title))
 
                 desc = ld_descriptions.get(title, "")
-                combined_check = f"{title} {v.get('model', '')} {v.get('trim', '')} {desc}".lower()
-                check_pool = ([primary_kw] if primary_kw else []) + (related_kws or COACHBUILT_KEYWORDS)
-                if "keyword=" in url and v_year != y_min:
-                    if check_pool and not any(kw in combined_check for kw in check_pool):
-                        continue
+                if not _matches_watchlist_generation_and_model(title, v_year, watchlist, f"{v.get('model', '')} {v.get('trim', '')}"):
+                    continue
 
                 price_usd, price_display = parse_price_to_usd(v.get("price"))
                 seller = v.get("seller") or {}
@@ -552,19 +628,22 @@ def scrape_hemmings(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
     make_slug = slugs["make"]["hemmings"]
     model_slug = slugs["model"]["hemmings"]
     y_min = int(watchlist.get("year_min", 1960))
-    primary_kw = (watchlist.get("model_primary") or "").strip().lower()
+    y_max = int(watchlist.get("year_max", y_min))
+    gen_years = _sample_generation_years(y_min, y_max, max_count=3)
+    primary_kw = (watchlist.get("model_primary") or "").split("/")[0].strip().lower()
     related_kws = [k.strip().lower() for k in (watchlist.get("related_keywords") or "").split(",") if k.strip()]
 
     urls = []
     if model_slug and model_slug not in (make_slug, "all-models"):
-        urls.append(f"https://www.hemmings.com/classifieds/cars-for-sale/{make_slug}/{model_slug}/{y_min}")
-        urls.append(f"https://www.hemmings.com/classifieds/cars-for-sale/{make_slug}/{model_slug}")
-    urls.append(f"https://www.hemmings.com/classifieds/cars-for-sale/{make_slug}/all-models/{y_min}")
-    if primary_kw:
-        urls.append(f"https://www.hemmings.com/classifieds/cars-for-sale/{make_slug}?q={quote_plus(primary_kw)}")
-    for rkw in related_kws[:3]:
-        if rkw != primary_kw:
-            urls.append(f"https://www.hemmings.com/classifieds/cars-for-sale/{make_slug}?q={quote_plus(rkw)}")
+        for yr in gen_years:
+            urls.append(f"https://www.hemmings.com/classifieds/cars-for-sale/{make_slug}/{model_slug}/{yr}")
+        urls.append(f"https://www.hemmings.com/classifieds/cars-for-sale/{make_slug}/{model_slug}?year_min={y_min}&year_max={y_max}")
+    else:
+        for yr in gen_years:
+            urls.append(f"https://www.hemmings.com/classifieds/cars-for-sale/{make_slug}/all-models/{yr}")
+    if primary_kw in ("eureka", "hearse"):
+        for rkw in (related_kws or ["hearse", "ambulance"])[:2]:
+            urls.append(f"https://www.hemmings.com/classifieds/cars-for-sale/{make_slug}?q={quote_plus(rkw)}&year_min={y_min}&year_max={y_max}")
 
     results: dict[str, dict[str, Any]] = {}
     session = _get_chrome_session()
@@ -608,7 +687,9 @@ def scrape_hemmings(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
                 )
 
                 full_url = it.get("url") or f"https://www.hemmings.com{it.get('relative_url', '')}"
-                year = extract_year_from_text(title, default=y_min if f"/{y_min}" in url else None)
+                year = extract_year_from_text(str(it.get("year") or title))
+                if not _matches_watchlist_generation_and_model(title, year, watchlist, str(it.get("model") or "")):
+                    continue
 
                 seller = it.get("seller") or ("Dealer Certificado" if it.get("certified_dealer") else "Hemmings Classifieds")
                 listing_type = it.get("type") or it.get("listing_type") or ""
@@ -651,17 +732,23 @@ def scrape_ebay(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
     make = slugs["make"]["ebay"]
     primary_kw = slugs["model"]["ebay"]
     y_min = int(watchlist.get("year_min", 1960))
+    y_max = int(watchlist.get("year_max", y_min))
+    gen_years = _sample_generation_years(y_min, y_max, max_count=4)
     p_min = max(1, int(watchlist.get("price_min", 1)))
     p_max = min(1_000_000, max(p_min, int(watchlist.get("price_max", 1_000_000))))
     search_scope = (watchlist.get("search_scope") or "nationwide").strip().lower()
     related_kws = [k.strip().lower() for k in (watchlist.get("related_keywords") or "").split(",") if k.strip()]
     target_zip = (watchlist.get("target_zip") or "33441").strip()
 
-    queries = [f"{y_min} {make.lower()}"]
+    queries = []
     if primary_kw:
-        queries.append(f"{y_min} {make.lower()} {primary_kw.lower()}")
-    if related_kws:
-        queries.append(f"{make.lower()} {related_kws[0]}")
+        for yr in gen_years:
+            queries.append(f"{yr} {make.lower()} {primary_kw.lower()}")
+        if related_kws:
+            queries.append(f"{gen_years[0]} {make.lower()} {primary_kw.lower()} {related_kws[0]}")
+    else:
+        for yr in gen_years:
+            queries.append(f"{yr} {make.lower()}")
     unique_queries = list(dict.fromkeys(queries))
 
     geo_params = "&_fcid=1&LH_PrefLoc=1"
@@ -751,6 +838,9 @@ def scrape_ebay(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
                                 sale_format = attr
                             elif attr.lower().startswith("from ") or re.search(r",\s*[A-Z]{2}\b", attr):
                                 loc_str = re.sub(r"^located in\s+|^from\s+", "", attr, flags=re.I).strip()
+
+                        if not _matches_watchlist_generation_and_model(title, year, watchlist):
+                            continue
 
                         city, state_code, zip_code = parse_location_parts(loc_str)
 
@@ -916,7 +1006,9 @@ def _scrape_generic_portal(
                     else:
                         image_url = ""
 
-                    year = extract_year_from_text(title)
+                    year = extract_year_from_text(str(obj.get("modelDate") or title))
+                    if not _matches_watchlist_generation_and_model(title, year, watchlist, str(obj.get("model") or "")):
+                        continue
                     item = {
                         "id": _make_listing_id(watchlist["id"], source_key, ext_id),
                         "watchlist_id": watchlist["id"],
@@ -1001,6 +1093,8 @@ def _scrape_generic_portal(
                         loc_display = loc_raw or f"Estados Unidos ({seller_label})"
 
                         year = extract_year_from_text(str(lot.get("year") or title))
+                        if not _matches_watchlist_generation_and_model(title, year, watchlist, str(lot.get("model") or "")):
+                            continue
                         item = {
                             "id": _make_listing_id(watchlist["id"], source_key, ext_id),
                             "watchlist_id": watchlist["id"],
@@ -1063,6 +1157,8 @@ def _scrape_generic_portal(
                 city, state_code, zc = parse_location_parts(loc_str)
 
                 year = extract_year_from_text(title)
+                if not _matches_watchlist_generation_and_model(title, year, watchlist):
+                    continue
                 item = {
                     "id": _make_listing_id(watchlist["id"], source_key, ext_id),
                     "watchlist_id": watchlist["id"],

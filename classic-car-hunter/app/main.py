@@ -918,9 +918,11 @@ def get_dashboard(
                 "is_scanning": _scan_lock.locked(),
             }
         min_alert_score = int(active_wl.get("min_alert_score") or 55)
+        wl_ymin = int(active_wl.get("year_min") or 1900)
+        wl_ymax = int(active_wl.get("year_max") or 2026)
 
-        where_wl = "WHERE watchlist_id = ? AND is_dismissed = 0"
-        params = (active_wl_id,)
+        where_wl = "WHERE watchlist_id = ? AND is_dismissed = 0 AND (year IS NOT NULL AND year >= ? AND year <= ?)"
+        params = (active_wl_id, wl_ymin, wl_ymax)
 
         total_listings = conn.execute(f"SELECT COUNT(*) AS c FROM listings {where_wl}", params).fetchone()["c"]
         exact_and_coach = conn.execute(
@@ -945,7 +947,7 @@ def get_dashboard(
         ).fetchone()["c"]
         interesting_new_count = conn.execute(
             f"SELECT COUNT(*) AS c FROM listings {where_wl} AND is_new = 1 AND (match_score >= ? OR match_tier IN ('exact_target', 'coachbuilt', 'year_make_budget'))",
-            (active_wl_id, min_alert_score),
+            (active_wl_id, wl_ymin, wl_ymax, min_alert_score),
         ).fetchone()["c"]
 
         by_source_rows = conn.execute(
@@ -1048,9 +1050,14 @@ def get_listings(
             return {"count": 0, "items": []}
         clauses.append("l.watchlist_id = ?")
         params.append(watchlist_id)
-        wl_row = conn.execute("SELECT min_alert_score FROM watchlists WHERE id = ?", (watchlist_id,)).fetchone()
-        if wl_row and wl_row["min_alert_score"]:
-            min_alert_score = int(wl_row["min_alert_score"])
+        wl_row = conn.execute("SELECT min_alert_score, year_min, year_max FROM watchlists WHERE id = ?", (watchlist_id,)).fetchone()
+        if wl_row:
+            if wl_row["min_alert_score"]:
+                min_alert_score = int(wl_row["min_alert_score"])
+            wl_ymin = int(wl_row["year_min"] or 1900)
+            wl_ymax = int(wl_row["year_max"] or 2026)
+            clauses.append("(l.year IS NOT NULL AND l.year >= ? AND l.year <= ?)")
+            params.extend([wl_ymin, wl_ymax])
 
         if not include_dismissed:
             clauses.append("l.is_dismissed = 0")

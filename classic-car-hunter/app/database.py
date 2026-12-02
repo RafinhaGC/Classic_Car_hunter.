@@ -78,6 +78,7 @@ INTERNAL_MIGRATION_KEYS = {
     "v5_taxonomy_10portals_seeded",
     "v6_taxonomy_18portals_seeded",
     "v7_expanded_taxonomy_seeded",
+    "v8_generations_taxonomy_seeded",
     "initial_watchlist_seeded",
     "whatsapp_provider",
     "whatsapp_api_url",
@@ -252,6 +253,7 @@ def init_db() -> None:
                 year_min_typical INTEGER NOT NULL DEFAULT 1950,
                 year_max_typical INTEGER NOT NULL DEFAULT 1975,
                 common_variants_json TEXT NOT NULL DEFAULT '[]',
+                generations_json TEXT NOT NULL DEFAULT '[]',
                 portal_slugs_json TEXT NOT NULL DEFAULT '{}',
                 created_at TEXT NOT NULL,
                 FOREIGN KEY(make_id) REFERENCES taxonomy_makes(id) ON DELETE CASCADE,
@@ -289,6 +291,7 @@ def init_db() -> None:
         _ensure_column(conn, "scan_logs", "triggered_by_partner_id", "INTEGER")
         _ensure_column(conn, "scan_logs", "interesting_new_listings", "INTEGER NOT NULL DEFAULT 0")
         _ensure_column(conn, "scan_logs", "notifications_sent", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(conn, "taxonomy_models", "generations_json", "TEXT NOT NULL DEFAULT '[]'")
 
         # Seed default users (Rafael Campos, Marçal Borborema & Rafael Santo)
         rafael_email = os.environ.get("RAFAEL_EMAIL", "").strip() or "rafael-reseach@urbanabrasil.com"
@@ -388,13 +391,13 @@ def init_db() -> None:
             "UPDATE watchlists SET price_max = 1000000 WHERE price_max > 1000000"
         )
 
-        # Seed/refresh standardized taxonomy (56+ makes & 300+ models) and 18-portal filter rules
-        v7_tax = conn.execute("SELECT value_json FROM system_settings WHERE key = 'v7_expanded_taxonomy_seeded'").fetchone()
+        # Seed/refresh standardized taxonomy (65 makes, 383 models & exact generations) and 18-portal filter rules
+        v8_tax = conn.execute("SELECT value_json FROM system_settings WHERE key = 'v8_generations_taxonomy_seeded'").fetchone()
         portal_cnt = conn.execute("SELECT COUNT(*) AS cnt FROM portal_filter_rules").fetchone()["cnt"]
         makes_cnt = conn.execute("SELECT COUNT(*) AS cnt FROM taxonomy_makes").fetchone()["cnt"]
         expected_models = sum(len(m.get("models", [])) for m in CANONICAL_MAKES)
         models_cnt = conn.execute("SELECT COUNT(*) AS cnt FROM taxonomy_models").fetchone()["cnt"]
-        if not v7_tax or makes_cnt < len(CANONICAL_MAKES) or models_cnt < expected_models or portal_cnt < len(PORTAL_RULES):
+        if not v8_tax or makes_cnt < len(CANONICAL_MAKES) or models_cnt < expected_models or portal_cnt < len(PORTAL_RULES):
             conn.execute("DELETE FROM taxonomy_models")
             conn.execute("DELETE FROM taxonomy_makes")
             for m in CANONICAL_MAKES:
@@ -413,13 +416,14 @@ def init_db() -> None:
                 for mod in m.get("models", []):
                     conn.execute(
                         """
-                        INSERT INTO taxonomy_models (make_id, canonical_name, slug, year_min_typical, year_max_typical, common_variants_json, portal_slugs_json, created_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        INSERT INTO taxonomy_models (make_id, canonical_name, slug, year_min_typical, year_max_typical, common_variants_json, generations_json, portal_slugs_json, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                         ON CONFLICT(make_id, slug) DO UPDATE SET
                             canonical_name = excluded.canonical_name,
                             year_min_typical = excluded.year_min_typical,
                             year_max_typical = excluded.year_max_typical,
                             common_variants_json = excluded.common_variants_json,
+                            generations_json = excluded.generations_json,
                             portal_slugs_json = excluded.portal_slugs_json
                         """,
                         (
@@ -429,6 +433,7 @@ def init_db() -> None:
                             mod.get("year_min_typical", 1950),
                             mod.get("year_max_typical", 1975),
                             json.dumps(mod.get("common_variants", []), ensure_ascii=False),
+                            json.dumps(mod.get("generations", []), ensure_ascii=False),
                             json.dumps(mod.get("portal_slugs", {})),
                             now,
                         ),
@@ -469,6 +474,10 @@ def init_db() -> None:
             )
             conn.execute(
                 "INSERT OR REPLACE INTO system_settings (key, value_json, updated_at) VALUES ('v7_expanded_taxonomy_seeded', 'true', ?)",
+                (now,),
+            )
+            conn.execute(
+                "INSERT OR REPLACE INTO system_settings (key, value_json, updated_at) VALUES ('v8_generations_taxonomy_seeded', 'true', ?)",
                 (now,),
             )
     conn.close()
@@ -720,6 +729,10 @@ def get_taxonomy_tree(conn: Optional[sqlite3.Connection] = None) -> list[dict[st
             except Exception:
                 m_dict["common_variants"] = []
             try:
+                m_dict["generations"] = json.loads(m_dict.get("generations_json") or "[]")
+            except Exception:
+                m_dict["generations"] = []
+            try:
                 m_dict["portal_slugs"] = json.loads(m_dict.get("portal_slugs_json") or "{}")
             except Exception:
                 m_dict["portal_slugs"] = {}
@@ -763,6 +776,10 @@ def get_models_for_make(make_slug_or_id: str | int, conn: Optional[sqlite3.Conne
                 d["common_variants"] = json.loads(d.get("common_variants_json") or "[]")
             except Exception:
                 d["common_variants"] = []
+            try:
+                d["generations"] = json.loads(d.get("generations_json") or "[]")
+            except Exception:
+                d["generations"] = []
             try:
                 d["portal_slugs"] = json.loads(d.get("portal_slugs_json") or "{}")
             except Exception:

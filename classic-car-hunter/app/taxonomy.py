@@ -40,6 +40,396 @@ def _default_portal_slugs(canonical_name: str, slug: str, overrides: Optional[di
     return base
 
 
+def _gn(label: str, ymin: int, ymax: int, variants: Optional[list[str]] = None) -> dict[str, Any]:
+    return {
+        "id": f"{ymin}-{ymax}-{normalize_slug(label)[:24]}",
+        "label": f"{label} ({ymin})" if ymin == ymax else f"{label} ({ymin}–{ymax})",
+        "short_name": label,
+        "year_min": ymin,
+        "year_max": ymax,
+        "variants": variants or [],
+    }
+
+
+# Curated authentic automotive generations by (Make, Model)
+CURATED_GENERATIONS: dict[tuple[str, str], list[dict[str, Any]]] = {
+    # FORD
+    ("Ford", "Mustang"): [
+        _gn("1ª Ger • Fase 1 Early Pony", 1964, 1966, ["Fastback 2+2", "Convertible", "Hardtop", "GT", "K-Code 289"]),
+        _gn("1ª Ger • Fase 2 Fastback / Bullitt", 1967, 1968, ["Fastback", "GT", "GTA", "390 S-Code", "428 Cobra Jet", "California Special", "Convertible"]),
+        _gn("1ª Ger • Fase 3 Boss & Mach 1", 1969, 1970, ["Mach 1", "Boss 302", "Boss 429", "SportsRoof", "Grande", "Convertible"]),
+        _gn("1ª Ger • Fase 4 Big Body", 1971, 1973, ["Mach 1", "Boss 351", "SportsRoof", "Convertible"]),
+        _gn("2ª Ger • Mustang II", 1974, 1978, ["Cobra II", "King Cobra", "Mach 1", "Ghia"]),
+        _gn("3ª Ger • Fox Body", 1979, 1993, ["GT 5.0", "LX 5.0 Notchback", "SVO Turbo", "SVT Cobra", "Convertible"]),
+        _gn("4ª Ger • SN95 & New Edge", 1994, 2004, ["SVT Cobra Terminator", "Mach 1", "Bullitt", "GT", "Saleen"]),
+        _gn("5ª Ger • S197 Retro", 2005, 2014, ["GT", "Boss 302", "Shelby GT500", "Bullitt", "California Special"]),
+        _gn("6ª Ger • S550", 2015, 2023, ["GT 5.0", "Shelby GT350", "Shelby GT500", "Mach 1", "Bullitt"]),
+    ],
+    ("Ford", "Bronco"): [
+        _gn("1ª Ger • Early Bronco Clássico", 1966, 1977, ["Wagon", "Half Cab", "Roadster", "Ranger", "Sport", "302 V8"]),
+        _gn("2ª Ger • Full-Size 78–79", 1978, 1979, ["Ranger XLT", "Custom", "Free Wheeling", "4x4"]),
+        _gn("3ª Ger • Bullnose", 1980, 1986, ["Eddie Bauer", "XLT", "4x4"]),
+        _gn("4ª Ger • Bricknose", 1987, 1991, ["Eddie Bauer", "XLT", "Nite", "4x4"]),
+        _gn("5ª Ger • OBS (Old Body Style)", 1992, 1996, ["Eddie Bauer", "XLT", "Nite", "5.8L V8"]),
+    ],
+    ("Ford", "Thunderbird"): [
+        _gn("1ª Ger • Baby Bird 2-Lugares", 1955, 1957, ["Porthole Hardtop", "Convertible", "E-Code", "F-Code Supercharged"]),
+        _gn("2ª Ger • Square Bird", 1958, 1960, ["Convertible", "Hardtop", "Sunroof", "430 V8"]),
+        _gn("3ª Ger • Bullet Bird", 1961, 1963, ["Sports Roadster", "Convertible", "Landau", "M-Code Tri-Power"]),
+        _gn("4ª Ger • Flair Bird", 1964, 1966, ["Convertible", "Town Landau", "Hardtop"]),
+        _gn("5ª Ger • Glamour Bird", 1967, 1971, ["Suicide Doors 4-Door", "2-Door Landau", "429 Thunder Jet"]),
+        _gn("6ª–10ª Ger • Personal Luxury", 1972, 1997, ["Turbo Coupe", "Super Coupe SC", "Heritage"]),
+        _gn("11ª Ger • Retro Roadster", 2002, 2005, ["007 Edition", "50th Anniversary", "Hardtop", "Convertible"]),
+    ],
+    ("Ford", "F-1 / F-100"): [
+        _gn("1ª Ger • F-1 Bonus Built", 1948, 1952, ["F-1", "Half-Ton", "Flathead V8", "5-Window"]),
+        _gn("2ª Ger • F-100 Slant Cab", 1953, 1956, ["1956 Big Back Window", "Custom Cab", "Short Bed"]),
+        _gn("3ª Ger • Fridge F-100", 1957, 1960, ["Styleside", "Flareside", "Custom Cab"]),
+        _gn("4ª Ger • Slick 60s / Unibody", 1961, 1966, ["Unibody", "Twin I-Beam", "Custom Cab", "Ranger"]),
+        _gn("5ª Ger • Bumpside", 1967, 1972, ["Ranger", "Ranger XLT", "Sport Custom", "Short Bed"]),
+        _gn("6ª Ger • Dentside", 1973, 1979, ["Ranger XLT", "Free Wheeling", "Short Bed", "Explorer"]),
+        _gn("7ª Ger • Bullnose F-100", 1980, 1983, ["XLT Lariat", "Flareside", "Short Bed"]),
+    ],
+    ("Ford", "F-150"): [
+        _gn("6ª Ger • Dentside F-150", 1975, 1979, ["Ranger XLT", "4x4 Short Bed", "Free Wheeling"]),
+        _gn("7ª Ger • Bullnose", 1980, 1986, ["XLT Lariat", "4x4", "Flareside"]),
+        _gn("8ª Ger • Bricknose", 1987, 1991, ["XLT Lariat", "Nite", "4x4"]),
+        _gn("9ª Ger • OBS & SVT Lightning", 1992, 1996, ["SVT Lightning 1st Gen", "Eddie Bauer", "XLT", "4x4"]),
+        _gn("10ª Ger • SVT Lightning Supercharged", 1997, 2004, ["SVT Lightning", "Harley-Davidson", "FX4"]),
+    ],
+    ("Ford", "F-250"): [
+        _gn("2ª–4ª Ger • Clássica 53–66", 1953, 1966, ["4x4", "Custom Cab", "Flareside"]),
+        _gn("5ª Ger • Bumpside Highboy", 1967, 1972, ["Highboy 4x4", "Camper Special", "Sport Custom"]),
+        _gn("6ª Ger • Dentside Highboy", 1973, 1979, ["Highboy 4x4", "Ranger XLT", "SuperCab"]),
+    ],
+    ("Ford", "Galaxie"): [
+        _gn("1ª Ger • Galaxie 1959", 1959, 1959, ["Skyliner Retractable", "Sunliner", "Fairlane 500 Galaxie"]),
+        _gn("2ª Ger • Starliner / 500XL", 1960, 1964, ["Starliner Fastback", "500 XL", "Sunliner", "406", "427 R-Code"]),
+        _gn("3ª Ger • Faróis Verticais / 7-Litre", 1965, 1968, ["500 LTD", "7-Litre 428", "500 XL", "Fastback", "Convertible"]),
+        _gn("4ª Ger • Full-Size 69–74", 1969, 1974, ["XL", "SportsRoof", "Convertible", "429"]),
+    ],
+    ("Ford", "Fairlane"): [
+        _gn("1ª Ger • Crown Vic & Thunderbird V8", 1955, 1956, ["Crown Victoria", "Victoria", "Sunliner"]),
+        _gn("2ª Ger • Skyliner Retractable", 1957, 1959, ["500 Skyliner", "Sunliner", "Club Victoria"]),
+        _gn("3ª–4ª Ger • Intermediate & Thunderbolt", 1962, 1965, ["500 Sports Coupe", "K-Code 289", "Thunderbolt"]),
+        _gn("5ª Ger • Muscle GT / GTA", 1966, 1967, ["GT", "GTA", "390", "427", "Convertible", "Hardtop"]),
+        _gn("6ª Ger • Cobra / Fastback", 1968, 1970, ["Cobra 428 CJ", "500 Fastback", "Torino GT"]),
+    ],
+    ("Ford", "Falcon"): [
+        _gn("1ª Ger • Round Body", 1960, 1963, ["Futura", "Sprint V8", "Convertible", "Squire Woodie"]),
+        _gn("2ª Ger • Squared Styling Sprint", 1964, 1965, ["Sprint V8", "Futura", "Convertible", "Hardtop"]),
+        _gn("3ª Ger • Club Coupe", 1966, 1970, ["Futura Sports Coupe", "1970.5 429 Cobra Jet"]),
+    ],
+    ("Ford", "Gran Torino / Torino"): [
+        _gn("1ª Ger • Torino GT & Talladega", 1968, 1969, ["GT Fastback", "Cobra 428", "Talladega", "Convertible"]),
+        _gn("2ª Ger • Torino Cobra", 1970, 1971, ["Cobra 429 SCJ", "GT SportsRoof", "Convertible"]),
+        _gn("3ª Ger • Gran Torino Sport", 1972, 1976, ["Gran Torino Sport Fastback", "Starsky & Hutch", "Q-Code"]),
+    ],
+    ("Ford", "Deluxe / 1932-1948"): [
+        _gn("1932 Ford • Deuce V8", 1932, 1932, ["3-Window Coupe", "5-Window Coupe", "Roadster", "Highboy", "Phaeton"]),
+        _gn("Model 40 • 1933–1934", 1933, 1934, ["3-Window Coupe", "5-Window", "Cabriolet", "Vicky"]),
+        _gn("Slantback & Fat Fender • 1935–1940", 1935, 1940, ["1940 Deluxe Coupe", "1939 Deluxe", "1936 Roadster", "Woodie"]),
+        _gn("Super Deluxe • 1941–1948", 1941, 1948, ["Sportsman Woodie", "Convertible", "Club Coupe"]),
+    ],
+    ("Ford", "GT / GT40"): [
+        _gn("1ª Ger • Ford GT 2005–2006", 2005, 2006, ["Heritage Gulf", "5.4L Supercharged", "6-Speed"]),
+        _gn("2ª Ger • EcoBoost Carbon", 2017, 2022, ["Carbon Series", "Heritage"]),
+    ],
+    # CHEVROLET
+    ("Chevrolet", "Corvette"): [
+        _gn("C1 • 1ª Ger Solid Axle", 1953, 1962, ["1953-1955", "1956-1957 Single Headlight", "1958-1960 Dual Headlight", "1961-1962 Ducktail", "Fuelie"]),
+        _gn("C2 • 2ª Ger Sting Ray", 1963, 1967, ["1963 Split Window", "Coupe", "Convertible", "327 Fuelie", "396", "427 Big Block", "L79"]),
+        _gn("C3 • 3ª Ger Chrome Bumper", 1968, 1972, ["T-Top Coupe", "Convertible", "427", "454 LS5/LS6", "LT-1"]),
+        _gn("C3 • 3ª Ger Late Shark", 1973, 1982, ["L82", "1978 Pace Car", "25th Anniversary", "Collector Edition"]),
+        _gn("C4 • 4ª Ger", 1984, 1996, ["ZR-1 LT5", "Grand Sport 1996", "Callaway Twin-Turbo", "Convertible"]),
+        _gn("C5 • 5ª Ger", 1997, 2004, ["Z06 FRC", "Convertible", "50th Anniversary", "6-Speed"]),
+        _gn("C6 • 6ª Ger", 2005, 2013, ["Z06 7.0L LS7", "ZR1 Supercharged", "Grand Sport", "427 Convertible"]),
+        _gn("C7 • 7ª Ger Stingray", 2014, 2019, ["Z06", "ZR1", "Grand Sport", "7-Speed Manual"]),
+    ],
+    ("Chevrolet", "Camaro"): [
+        _gn("1ª Ger • F-Body Clássico", 1967, 1969, ["RS/SS", "Z/28 302", "SS 396", "SS 350", "Pace Car", "Yenko / COPO", "Convertible"]),
+        _gn("2ª Ger • Early Chrome/Split Bumper", 1970, 1973, ["RS Split Bumper", "Z28 LT-1", "SS 396"]),
+        _gn("2ª Ger • Late Z28", 1974, 1981, ["Z28", "Berlinetta", "T-Top", "4-Speed"]),
+        _gn("3ª Ger • IROC-Z / Z28", 1982, 1992, ["IROC-Z", "Z28", "1LE", "B4C", "25th Anniversary", "Convertible"]),
+        _gn("4ª Ger • LS1 / LT1", 1993, 2002, ["SS SLP", "Z28", "35th Anniversary", "6-Speed"]),
+        _gn("5ª Ger • Retro SS / ZL1 / Z28", 2010, 2015, ["SS", "ZL1 Supercharged", "Z/28 7.0L LS7", "1LE"]),
+        _gn("6ª Ger • Alpha Platform", 2016, 2024, ["SS 1LE", "ZL1 1LE", "Collector's Edition"]),
+    ],
+    ("Chevrolet", "Chevelle"): [
+        _gn("1ª Ger • Early Square Body", 1964, 1965, ["Malibu SS", "Z16 396", "L79 327", "Convertible"]),
+        _gn("1ª Ger • Coke Bottle", 1966, 1967, ["SS 396", "L78", "Malibu", "Convertible", "Sport Coupe"]),
+        _gn("2ª Ger • Semi-Fastback", 1968, 1969, ["SS 396", "Yenko 427", "COPO", "Malibu", "Convertible"]),
+        _gn("2ª Ger • Peak Muscle 1970", 1970, 1970, ["SS 454 LS6", "SS 454 LS5", "SS 396", "Cowl Induction", "Convertible"]),
+        _gn("2ª Ger • Single Headlight", 1971, 1972, ["SS 454", "Heavy Chevy", "Malibu", "Convertible"]),
+    ],
+    ("Chevrolet", "Impala"): [
+        _gn("1ª Ger • Impala 1958", 1958, 1958, ["348 Tri-Power", "Convertible", "Sport Coupe"]),
+        _gn("2ª Ger • Batwing Tailfins", 1959, 1960, ["348 V8", "Convertible", "2-Door Hardtop", "El Camino Base"]),
+        _gn("3ª Ger • Bubble Top & SS 409", 1961, 1964, ["1961-1962 Bubble Top", "SS 409", "1963-1964 SS", "Lowrider", "Convertible"]),
+        _gn("4ª Ger • Fastback & SS 427", 1965, 1970, ["SS 396", "SS 427", "Convertible", "Custom Coupe"]),
+    ],
+    ("Chevrolet", "Bel Air"): [
+        _gn("1ª Ger • Early Bel Air", 1950, 1954, ["Hardtop Sport Coupe", "Convertible"]),
+        _gn("2ª Ger • Tri-Five (55–57)", 1955, 1957, ["1955", "1956", "1957", "Fuelie 283", "Nomad Wagon", "Convertible", "2-Door Hardtop"]),
+        _gn("3ª Ger • Sculptured 1958", 1958, 1958, ["348 V8", "Sport Coupe"]),
+        _gn("4ª Ger • Batwing Fins", 1959, 1960, ["Sport Coupe", "2-Door Sedan"]),
+        _gn("5ª Ger • Bubble Top 409", 1961, 1964, ["1961-1962 Bubble Top", "409 Dual Quad"]),
+    ],
+    ("Chevrolet", "Chevy II / Nova"): [
+        _gn("1ª Ger • Chevy II", 1962, 1965, ["Nova SS", "Convertible", "Hardtop", "Wagon"]),
+        _gn("2ª Ger • Super Nova / L79", 1966, 1967, ["Nova SS", "327 L79", "2-Door Hardtop"]),
+        _gn("3ª Ger • Muscle Nova SS", 1968, 1972, ["SS 396", "SS 350", "Yenko Deuce", "COPO"]),
+        _gn("3ª Ger • Late Bumper", 1973, 1974, ["Nova SS", "Hatchback"]),
+    ],
+    ("Chevrolet", "C10"): [
+        _gn("1ª Ger • Action-Line", 1960, 1966, ["Apache 60-61", "Short Bed", "Fleetside", "Stepside", "Big Back Window"]),
+        _gn("2ª Ger • Glamour Series", 1967, 1972, ["CST", "Cheyenne", "Short Bed", "Fleetside", "Stepside"]),
+        _gn("3ª Ger • Squarebody Round Eye", 1973, 1980, ["Cheyenne", "Silverado", "Big 10", "Short Bed"]),
+        _gn("3ª Ger • Squarebody Late", 1981, 1987, ["Silverado", "Scottsdale", "Short Box"]),
+    ],
+    ("Chevrolet", "Blazer / K5"): [
+        _gn("1ª Ger • K5 Capota Total Removível", 1969, 1972, ["CST", "Cheyenne", "4x4", "Full Convertible"]),
+        _gn("2ª Ger • Squarebody Full Convertible", 1973, 1975, ["Cheyenne", "Full Removable Top", "4x4"]),
+        _gn("2ª Ger • Squarebody Half-Cab K5", 1976, 1991, ["Silverado", "Chalet", "4x4"]),
+    ],
+    ("Chevrolet", "El Camino"): [
+        _gn("1ª Ger • Finned Tailfins", 1959, 1960, ["348 V8", "Tri-Power"]),
+        _gn("2ª Ger • Chevelle Platform", 1964, 1967, ["Custom", "327", "396"]),
+        _gn("3ª Ger • Muscle SS 396 / SS 454", 1968, 1972, ["SS 396", "SS 454 LS5/LS6", "Cowl Induction"]),
+        _gn("4ª–5ª Ger • Colonnade & G-Body", 1973, 1987, ["SS", "Choo Choo Custom", "Conquista"]),
+    ],
+    # CADILLAC
+    ("Cadillac", "Eldorado"): [
+        _gn("1ª–2ª Ger • Early & Biarritz", 1953, 1956, ["1953 Roadster", "Biarritz Convertible", "Seville Hardtop"]),
+        _gn("3ª Ger • Brougham & Shark Fins", 1957, 1958, ["Eldorado Brougham", "Biarritz", "Seville", "Tri-Power"]),
+        _gn("4ª Ger • Giant Tailfins 59–60", 1959, 1960, ["1959 Biarritz", "Seville", "Brougham"]),
+        _gn("5ª Ger • Biarritz Clássica", 1961, 1966, ["Biarritz Convertible", "Bucket Seats"]),
+        _gn("6ª Ger • Razor-Edge Personal Luxury", 1967, 1970, ["429 V8", "472 V8", "500 V8", "Hidden Headlights"]),
+        _gn("7ª Ger • Big Convertible 500ci", 1971, 1978, ["1976 Bicentennial Convertible", "Biarritz", "500 V8"]),
+    ],
+    ("Cadillac", "DeVille"): [
+        _gn("1ª–2ª Ger • Coupe de Ville Clássico", 1949, 1956, ["Coupe de Ville", "Sedan de Ville", "Pillarless"]),
+        _gn("3ª Ger • Tailfins 57–58", 1957, 1958, ["Coupe de Ville", "Sedan de Ville"]),
+        _gn("4ª Ger • Rocket Tailfins 59–60", 1959, 1960, ["1959 Coupe de Ville", "1960 Coupe de Ville", "Flat Top"]),
+        _gn("5ª Ger • Skeg Fins 61–64", 1961, 1964, ["Coupe de Ville", "Convertible", "Park Avenue"]),
+        _gn("6ª Ger • Faróis Verticais 65–70", 1965, 1970, ["DeVille Convertible", "Coupe de Ville", "472 V8"]),
+        _gn("7ª Ger • Full-Size 71–76", 1971, 1976, ["Coupe de Ville", "d'Elegance"]),
+    ],
+    ("Cadillac", "Series 62"): [
+        _gn("2ª–3ª Ger • Pre-War & Fastback", 1940, 1949, ["Sedanette Fastback", "Convertible", "Club Coupe"]),
+        _gn("4ª–5ª Ger • Anos 50 (50–58)", 1950, 1958, ["Convertible", "Coupe", "Hardtop"]),
+        _gn("6ª Ger • Rocket Fins 59–60", 1959, 1960, ["1959 Convertible", "1959 Coupe", "1960 Convertible"]),
+        _gn("7ª Ger • 1961–1964", 1961, 1964, ["Convertible", "Hardtop Coupe"]),
+    ],
+    ("Cadillac", "Eureka"): [
+        _gn("Anos 50 • Round Body (54–58)", 1954, 1958, ["Hearse", "Ambulance", "Flower Car", "Landau"]),
+        _gn("Tailfin Icônica • 1959–1960", 1959, 1960, ["1959 Eureka", "1960 Eureka", "Hearse", "Ambulance", "Flower Car"]),
+        _gn("Anos 60 • 1961–1970", 1961, 1970, ["Hearse", "Funeral Coach", "Commercial Chassis"]),
+    ],
+    # DODGE & PLYMOUTH & PONTIAC
+    ("Dodge", "Charger"): [
+        _gn("1ª Ger • Fastback Clássico", 1966, 1967, ["426 Hemi", "383", "440 Magnum"]),
+        _gn("2ª Ger • B-Body Icônico / Daytona", 1968, 1970, ["R/T", "Charger 500", "Daytona", "440 Magnum", "426 Hemi"]),
+        _gn("3ª Ger • Fuselage", 1971, 1974, ["R/T", "Super Bee", "Rallye", "SE", "440 Six Pack"]),
+    ],
+    ("Dodge", "Challenger"): [
+        _gn("1ª Ger • E-Body Muscle Clássico", 1970, 1974, ["R/T", "T/A 340 Six Pack", "426 Hemi", "440 Six Pack", "Convertible"]),
+        _gn("3ª Ger • SRT8 / Hellcat / Demon", 2008, 2023, ["SRT8", "R/T Scat Pack", "SRT Hellcat", "SRT Demon", "Manual"]),
+    ],
+    ("Dodge", "Viper"): [
+        _gn("1ª Ger • SR I Roadster", 1992, 1995, ["RT/10", "Side Pipes"]),
+        _gn("2ª Ger • SR II GTS & RT/10", 1996, 2002, ["GTS Blue/White", "ACR", "RT/10"]),
+        _gn("3ª–4ª Ger • ZB SRT-10", 2003, 2010, ["SRT-10 Coupe", "Roadster", "ACR"]),
+        _gn("5ª Ger • VX Viper", 2013, 2017, ["GTS", "TA", "ACR Extreme"]),
+    ],
+    ("Plymouth", "Barracuda / 'Cuda"): [
+        _gn("1ª Ger • Glassback Fastback", 1964, 1966, ["Formula S", "273 Commando"]),
+        _gn("2ª Ger • A-Body Fastback/Notchback", 1967, 1969, ["Formula S", "340", "383", "440 'Cuda", "Convertible"]),
+        _gn("3ª Ger • E-Body 'Cuda (70–74)", 1970, 1974, ["'Cuda", "Hemi 'Cuda", "440 Six Barrel", "AAR 'Cuda", "Shaker", "Convertible"]),
+    ],
+    ("Plymouth", "Road Runner"): [
+        _gn("1ª Ger • B-Body & Superbird", 1968, 1970, ["383", "440+6", "426 Hemi", "1970 Superbird", "Air Grabber", "Convertible"]),
+        _gn("2ª Ger • Fuselage", 1971, 1974, ["340", "383", "440+6", "GTX"]),
+    ],
+    ("Pontiac", "GTO"): [
+        _gn("1ª Ger • Early GTO (64–65)", 1964, 1965, ["389 Tri-Power", "4-Speed", "Convertible", "Hardtop"]),
+        _gn("1ª Ger • Coke Bottle (66–67)", 1966, 1967, ["389 Tri-Power", "400 HO", "Convertible", "Hardtop"]),
+        _gn("2ª Ger • Endura & The Judge (68–72)", 1968, 1972, ["The Judge", "Ram Air III", "Ram Air IV", "455 HO", "Convertible"]),
+        _gn("3ª–4ª Ger • 1973–1974", 1973, 1974, ["Colonnade", "Ventura GTO 350"]),
+    ],
+    ("Pontiac", "Firebird / Trans Am"): [
+        _gn("1ª Ger • F-Body Clássico", 1967, 1969, ["400", "HO", "Ram Air", "1969 Trans Am", "Convertible"]),
+        _gn("2ª Ger • Early Chrome/Endura & SD-455", 1970, 1973, ["Trans Am 455 HO", "Super Duty 455", "Formula 400"]),
+        _gn("2ª Ger • Bandit / Screaming Eagle", 1974, 1981, ["Special Edition Bandit", "T-Top", "Trans Am 6.6L", "Turbo", "10th Anniversary"]),
+        _gn("3ª Ger • Trans Am GTA", 1982, 1992, ["GTA", "1989 Turbo 20th Anniv", "Formula", "Firehawk"]),
+        _gn("4ª Ger • Ram Air WS6 LS1", 1993, 2002, ["Trans Am WS6", "Firehawk", "30th Anniversary", "6-Speed"]),
+    ],
+    # BUICK, OLDSMOBILE, MERCURY, LINCOLN, JEEP
+    ("Buick", "Riviera"): [
+        _gn("1ª Ger • Clamshell Headlights", 1963, 1965, ["1965 Gran Sport", "Dual Quad 425 Nailhead"]),
+        _gn("2ª Ger • Muscle GS", 1966, 1970, ["GS", "430", "455"]),
+        _gn("3ª Ger • Boattail", 1971, 1973, ["Boattail", "GS Stage 1", "455"]),
+    ],
+    ("Oldsmobile", "442"): [
+        _gn("1ª Ger • F-85 / Cutlass 442", 1964, 1967, ["W-30", "Tri-Power", "Convertible", "Holiday Coupe"]),
+        _gn("2ª Ger • W-30 & Hurst/Olds", 1968, 1972, ["W-30", "Hurst/Olds", "W-25 OAI Hood", "Convertible", "4-Speed"]),
+    ],
+    ("Mercury", "Cougar"): [
+        _gn("1ª Ger • Hidden Headlights & Eliminator", 1967, 1970, ["XR-7", "GT", "GT-E 427", "Eliminator", "Boss 302", "428 CJ", "Convertible"]),
+        _gn("2ª Ger • 1971–1973", 1971, 1973, ["XR-7", "GT", "429 CJ", "Convertible"]),
+    ],
+    ("Lincoln", "Continental"): [
+        _gn("1ª Ger • V12 Clássico Pré/Pós-Guerra", 1940, 1948, ["Cabriolet", "Club Coupe", "V12"]),
+        _gn("2ª–3ª Ger • Mark II a V (56–60)", 1956, 1960, ["1956-1957 Mark II", "Convertible", "Breezeway"]),
+        _gn("4ª Ger • Suicide Doors (61–69)", 1961, 1969, ["4-Door Convertible", "Suicide Door Sedan", "1966-1969 Coupe"]),
+        _gn("5ª Ger • Full-Size (70–79)", 1970, 1979, ["Town Car", "Town Coupe", "460 V8"]),
+    ],
+    ("Jeep", "Wrangler"): [
+        _gn("1ª Ger • YJ (Faróis Quadrados)", 1987, 1995, ["Sahara", "Renegade", "Islander", "4.0L"]),
+        _gn("2ª Ger • TJ & LJ Unlimited", 1997, 2006, ["Rubicon", "Unlimited LJ", "Sahara", "4.0L Manual"]),
+    ],
+    ("Jeep", "Cherokee"): [
+        _gn("1ª Ger • SJ Full-Size / Chief", 1974, 1983, ["Cherokee Chief", "Wide Track", "Golden Eagle", "2-Door"]),
+        _gn("2ª Ger • XJ Clássica", 1984, 2001, ["Sport", "Classic", "Limited", "2-Door", "4.0L 4x4"]),
+    ],
+    # PORSCHE, BMW, MERCEDES-BENZ, VOLKSWAGEN
+    ("Porsche", "911"): [
+        _gn("F-Series • 911 Clássico Longhood", 1965, 1973, ["SWB 65-68", "911T", "911E", "911S", "Carrera RS", "Targa", "Coupe"]),
+        _gn("G-Series • Impact Bumper / SC / 3.2", 1974, 1989, ["911S 2.7", "911SC", "Carrera 3.2 G50", "Speedster", "Targa", "Cabriolet"]),
+        _gn("964 • Carrera 2 / Carrera 4", 1989, 1994, ["Carrera 2", "Carrera 4", "RS America", "Targa", "Cabriolet"]),
+        _gn("993 • Último Air-Cooled", 1995, 1998, ["Carrera", "Carrera S", "Carrera 4S", "Targa", "Cabriolet"]),
+        _gn("996 • 1º Water-Cooled", 1999, 2004, ["Carrera", "C4S", "GT3", "40th Anniversary"]),
+        _gn("997 • 997.1 & 997.2", 2005, 2012, ["Carrera S", "Carrera GTS", "GT3", "GT3 RS", "Targa 4S"]),
+        _gn("991 • 991.1 & 991.2", 2012, 2019, ["Carrera S", "GTS", "GT3", "GT3 Touring", "Targa"]),
+        _gn("992 • Geração 992", 2020, 2024, ["Carrera S", "GTS", "GT3", "Targa 4 GTS"]),
+    ],
+    ("Porsche", "911 Turbo / 930"): [
+        _gn("930 • Turbo Air-Cooled Clássico", 1975, 1989, ["3.0L Early", "3.3L", "Slantnose M505", "1989 G50 5-Speed"]),
+        _gn("964 Turbo • 3.3 & 3.6", 1991, 1994, ["Turbo 3.3", "Turbo 3.6"]),
+        _gn("993 Turbo • Twin-Turbo Air-Cooled", 1995, 1998, ["Twin-Turbo AWD", "Turbo S"]),
+        _gn("996 & 997 Mezger Twin-Turbo", 2001, 2012, ["996 Turbo X50", "997.1 Manual", "997.2 PDK"]),
+    ],
+    ("Porsche", "356"): [
+        _gn("Pre-A • Bent/Split Windshield", 1950, 1955, ["Coupe", "Cabriolet", "Speedster"]),
+        _gn("356A • T1 & T2", 1956, 1959, ["Speedster", "Convertible D", "Coupe", "Cabriolet", "Carrera"]),
+        _gn("356B • T5 & T6", 1960, 1963, ["Roadster", "Super 90", "Twin Grille", "Coupe", "Cabriolet"]),
+        _gn("356C / SC • Freios a Disco", 1964, 1965, ["356C", "356SC", "Coupe", "Cabriolet"]),
+    ],
+    ("BMW", "M3"): [
+        _gn("E30 • 1ª Ger DTM Homologation", 1987, 1991, ["Coupe", "Convertible", "Sport Evolution"]),
+        _gn("E36 • 2ª Ger", 1995, 1999, ["Coupe", "Sedan", "Convertible", "Lightweight LTW"]),
+        _gn("E46 • 3ª Ger S54", 2001, 2006, ["6-Speed Manual", "Competition ZCP", "Coupe", "Convertible"]),
+        _gn("E90 / E92 / E93 • 4ª Ger V8", 2008, 2013, ["E92 Coupe", "E90 Sedan", "Competition", "Lime Rock"]),
+    ],
+    ("BMW", "M5"): [
+        _gn("E28 • 1ª Ger M88/S38", 1988, 1988, ["5-Speed", "Black"]),
+        _gn("E34 • 2ª Ger Hand-Built", 1991, 1993, ["3.6L S38"]),
+        _gn("E39 • 3ª Ger S62 V8", 2000, 2003, ["6-Speed Manual", "LeMans Blue"]),
+        _gn("E60 • 4ª Ger S85 V10", 2006, 2010, ["6-Speed Manual", "SMG"]),
+    ],
+    ("BMW", "3 Series"): [
+        _gn("E21 • 1ª Ger", 1977, 1983, ["320i", "320is"]),
+        _gn("E30 • 2ª Ger Clássica", 1984, 1991, ["325is", "325i Convertible", "325iX AWD", "318is"]),
+        _gn("E36 • 3ª Ger", 1992, 1999, ["328is", "325is", "Convertible"]),
+        _gn("E46 • 4ª Ger", 1999, 2006, ["330Ci ZHP", "330i", "Touring Wagon", "Convertible"]),
+    ],
+    ("Mercedes-Benz", "SL-Class"): [
+        _gn("R129 • SL320 / SL500 / SL600", 1990, 2002, ["SL500", "SL600 V12", "Silver Arrow", "Panorama Hardtop"]),
+        _gn("R230 • SL500 / SL55 / SL65 AMG", 2003, 2012, ["SL55 AMG Kompressor", "SL63 AMG", "SL65 V12 Biturbo", "SL550"]),
+    ],
+    ("Mercedes-Benz", "G-Class / G500 / G55"): [
+        _gn("W460 • G-Wagen Clássica", 1979, 1990, ["280GE", "300GD Diesel", "SWB 2-Door", "Cabriolet"]),
+        _gn("W463 Early • Europa / Import", 1990, 2001, ["G320", "G500", "Cabriolet"]),
+        _gn("W463 USA • G500 / G55 / G63 AMG", 2002, 2018, ["G500", "G55 AMG", "G63 AMG", "G65 V12"]),
+    ],
+    ("Volkswagen", "Beetle / Fusca"): [
+        _gn("Split Window • Zwitter", 1949, 1953, ["Split Rear Window", "Ragtop"]),
+        _gn("Oval Window", 1953, 1957, ["Oval Rear Window", "Sunroof", "Cabriolet"]),
+        _gn("Clássico Pré-67 (6V / Farol Deitado)", 1958, 1967, ["Sunroof", "1967 One-Year", "Karmann Cabriolet"]),
+        _gn("Late & Super Beetle", 1968, 1979, ["Super Beetle Convertible", "1302/1303", "Triple White"]),
+    ],
+    ("Volkswagen", "Bus / Type 2 / Kombi"): [
+        _gn("T1 • Split Window (Corujinha / Samba)", 1950, 1967, ["23-Window Samba", "21-Window", "15-Window", "11-Window", "Single Cab", "Double Cab"]),
+        _gn("T2 • Bay Window (Clipper)", 1968, 1979, ["Westfalia Pop-Top Camper", "Deluxe", "Tin Top"]),
+        _gn("T3 • Vanagon / Syncro", 1980, 1991, ["Vanagon Westfalia", "Syncro 4WD", "Carat"]),
+    ],
+    # BRITISH, ITALIAN & JAPANESE
+    ("Jaguar", "E-Type"): [
+        _gn("Series 1 • 3.8L Covered Headlights", 1961, 1964, ["Flat Floor", "OTS Roadster", "FHC Coupe"]),
+        _gn("Series 1 • 4.2L Covered Headlights", 1965, 1967, ["OTS Roadster", "FHC Coupe", "2+2"]),
+        _gn("Series 1.5 & Series 2", 1968, 1970, ["OTS Roadster", "FHC Coupe", "2+2"]),
+        _gn("Series 3 • 5.3L V12", 1971, 1974, ["OTS Roadster", "2+2", "4-Speed Manual"]),
+    ],
+    ("Toyota", "Land Cruiser"): [
+        _gn("J40 • FJ40 / FJ43 / FJ45 Clássico", 1960, 1984, ["FJ40 Hardtop", "FJ40 Soft Top", "FJ43", "FJ45 Pickup", "BJ40 Diesel"]),
+        _gn("J55 • FJ55 Iron Pig Wagon", 1967, 1980, ["4x4 Wagon", "Two-Tone"]),
+        _gn("J60 • FJ60 & FJ62", 1980, 1990, ["FJ60 Manual Round Headlight", "FJ62 Quad Headlight"]),
+        _gn("J80 • FJ80 & FZJ80", 1991, 1997, ["Triple Factory Lockers", "40th Anniversary", "Collector's Edition"]),
+    ],
+    ("Toyota", "Supra"): [
+        _gn("A40 / A60 • MkI & MkII Celica Supra", 1979, 1985, ["P-Type", "L-Type", "5-Speed"]),
+        _gn("A70 • MkIII Turbo", 1986, 1992, ["Turbo", "Targa", "5-Speed"]),
+        _gn("A80 • MkIV 2JZ Twin-Turbo", 1993, 1998, ["2JZ-GTE Twin-Turbo", "6-Speed V160", "Targa", "Hardtop"]),
+    ],
+    ("Mazda", "RX-7"): [
+        _gn("1ª Ger • FB / SA22C", 1979, 1985, ["GSL-SE 13B", "GSL", "5-Speed"]),
+        _gn("2ª Ger • FC3S", 1986, 1991, ["Turbo II", "Convertible", "GTU"]),
+        _gn("3ª Ger • FD3S Twin-Turbo", 1993, 1995, ["R1", "R2", "Touring", "PEP", "5-Speed"]),
+    ],
+    ("Mazda", "MX-5 Miata"): [
+        _gn("1ª Ger • NA (Farol Escamoteável)", 1990, 1997, ["M Edition", "R Package", "British Racing Green", "Hardtop"]),
+        _gn("2ª Ger • NB & Mazdaspeed", 1999, 2005, ["Mazdaspeed Turbo", "10th Anniversary", "LS"]),
+    ],
+    ("Nissan", "Skyline"): [
+        _gn("C10 • Hakosuka", 1969, 1972, ["2000GT", "GT-X", "GT-R"]),
+        _gn("C110 • Kenmeri", 1973, 1977, ["2000GT-X", "Coupe"]),
+        _gn("R32 • Skyline GT-R", 1989, 1994, ["GT-R RB26DETT", "V-Spec", "GTS-t"]),
+        _gn("R33 • Skyline GT-R", 1995, 1998, ["GT-R", "V-Spec", "400R"]),
+        _gn("R34 • Skyline GT-R", 1999, 2002, ["GT-R", "V-Spec", "M-Spec", "25GT-T"]),
+    ],
+    ("Acura", "NSX"): [
+        _gn("NA1 • 3.0L Farol Escamoteável", 1991, 1996, ["Coupe", "NSX-T Targa", "5-Speed Manual"]),
+        _gn("NA2 • 3.2L Farol Escamoteável", 1997, 2001, ["6-Speed Manual", "Zanardi Edition", "NSX-T"]),
+        _gn("NA2 Facelift • Farol Fixo", 2002, 2005, ["NSX-T", "6-Speed Manual"]),
+    ],
+    ("Honda", "S2000"): [
+        _gn("AP1 • 2.0L 9.000 RPM", 2000, 2003, ["F20C", "6-Speed"]),
+        _gn("AP2 • 2.2L & CR Club Racer", 2004, 2009, ["CR Club Racer", "F22C1", "6-Speed"]),
+    ],
+}
+
+
+def _resolve_model_generations(
+    make_name: str,
+    model_name: str,
+    ymin: int,
+    ymax: int,
+    variants: list[str],
+) -> list[dict[str, Any]]:
+    curated = CURATED_GENERATIONS.get((make_name, model_name))
+    if curated:
+        return curated
+
+    span = ymax - ymin
+    if span <= 5:
+        lbl = "Ano Único" if ymin == ymax else "Geração Clássica"
+        return [_gn(lbl, ymin, ymax, variants)]
+
+    # Split multi-year models into clean ~5-year generation phases so searches never mix decades
+    gens: list[dict[str, Any]] = []
+    step = 5 if span <= 20 else (6 if span <= 32 else 8)
+    cur = ymin
+    idx = 1
+    while cur <= ymax:
+        end = min(ymax, cur + step - 1)
+        if ymax - end <= 2:
+            end = ymax
+        gens.append(_gn(f"{idx}ª Fase / Geração", cur, end, variants))
+        cur = end + 1
+        idx += 1
+    return gens
+
+
 def _md(
     name: str,
     ymin: int,
@@ -67,13 +457,24 @@ def _mk(
     overrides: Optional[dict[str, str]] = None,
 ) -> dict[str, Any]:
     s = slug or normalize_slug(name)
-    sorted_models = sorted(models, key=lambda x: x["canonical_name"].lower())
+    enriched_models = []
+    for m in sorted(models, key=lambda x: x["canonical_name"].lower()):
+        gens = _resolve_model_generations(
+            name,
+            m["canonical_name"],
+            m["year_min_typical"],
+            m["year_max_typical"],
+            m.get("common_variants", []),
+        )
+        m_copy = dict(m)
+        m_copy["generations"] = gens
+        enriched_models.append(m_copy)
     return {
         "canonical_name": name,
         "slug": s,
         "country": country,
         "portal_slugs": _default_portal_slugs(name, s, overrides),
-        "models": sorted_models,
+        "models": enriched_models,
     }
 
 
