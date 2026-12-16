@@ -1375,3 +1375,78 @@ def resolve_portal_slugs(make_input: str, model_input: str) -> dict[str, dict[st
             model_res[p] = primary_model_part if p in text_portals else normalize_slug(primary_model_part)
 
     return {"make": make_res, "model": model_res}
+
+
+def get_available_years(makes: Optional[list[dict[str, Any]]] = None) -> list[int]:
+    """Return sorted descending list of all production years covered across standardized models."""
+    source = makes if makes is not None else CANONICAL_MAKES
+    years: set[int] = set()
+    for mk in source:
+        for md in mk.get("models", []):
+            ymn = int(md.get("year_min_typical") or 0)
+            ymx = int(md.get("year_max_typical") or 0)
+            if 1900 <= ymn <= ymx <= 2026:
+                years.update(range(ymn, ymx + 1))
+    return sorted(years, reverse=True)
+
+
+def filter_models_by_year(
+    models: list[dict[str, Any]],
+    year: Optional[int] = None,
+    year_min: Optional[int] = None,
+    year_max: Optional[int] = None,
+) -> list[dict[str, Any]]:
+    """Return models (and matching generations) active in a specific year or [year_min, year_max] slice."""
+    if year is not None:
+        q_min = q_max = int(year)
+    elif year_min is not None or year_max is not None:
+        q_min = int(year_min if year_min is not None else 1900)
+        q_max = int(year_max if year_max is not None else 2026)
+        if q_min > q_max:
+            q_min, q_max = q_max, q_min
+    else:
+        return list(models)
+
+    filtered: list[dict[str, Any]] = []
+    for md in models:
+        ymn = int(md.get("year_min_typical") or 1900)
+        ymx = int(md.get("year_max_typical") or 2026)
+        if ymx < q_min or ymn > q_max:
+            continue
+        md_copy = dict(md)
+        gens = md.get("generations") or []
+        if gens:
+            matching_gens = [
+                g for g in gens
+                if int(g.get("year_max") or 2026) >= q_min and int(g.get("year_min") or 1900) <= q_max
+            ]
+            if not matching_gens:
+                continue
+            md_copy["generations"] = matching_gens
+        filtered.append(md_copy)
+    return filtered
+
+
+def filter_taxonomy_by_year(
+    makes: list[dict[str, Any]],
+    year: Optional[int] = None,
+    year_min: Optional[int] = None,
+    year_max: Optional[int] = None,
+) -> list[dict[str, Any]]:
+    """Filter full Make->Model->Generation tree to only makes & models active in the selected year/range."""
+    if year is None and year_min is None and year_max is None:
+        return makes
+
+    out: list[dict[str, Any]] = []
+    for mk in makes:
+        matched_models = filter_models_by_year(
+            mk.get("models", []),
+            year=year,
+            year_min=year_min,
+            year_max=year_max,
+        )
+        if matched_models:
+            mk_copy = dict(mk)
+            mk_copy["models"] = matched_models
+            out.append(mk_copy)
+    return out

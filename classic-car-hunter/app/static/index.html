@@ -152,6 +152,11 @@
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
       cursor: grab;
     }
+    @media print {
+      header, nav, #quickMakeModelPanel, #loginOverlay, .modal-shell, #toast { display: none !important; }
+      body { background: #ffffff !important; color: #111827 !important; padding: 0 !important; }
+      article, tr { break-inside: avoid; background: #ffffff !important; color: #111827 !important; border-color: #cbd5e1 !important; }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -279,8 +284,12 @@
           <span id="scanBtnText">Varrer 18 Portais dos EUA</span>
         </button>
 
-        <button onclick="openSendAlertModal()" class="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-slate-50 border border-slate-300/50 font-semibold text-xs px-3 py-2 rounded-xl transition">
-          📧 Enviar Relatório por E-mail
+        <button onclick="exportFilteredPdf()" title="Gerar PDF clicável com os veículos listados" class="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-slate-50 border border-slate-300/60 font-bold text-xs px-3 py-2 rounded-xl transition">
+          📄 Exportar PDF
+        </button>
+
+        <button onclick="exportFilteredCsv()" title="Exportar planilha CSV com links dos anúncios" class="flex items-center gap-1 bg-white/10 hover:bg-white/20 text-slate-100 border border-slate-300/40 font-semibold text-xs px-2.5 py-2 rounded-xl transition">
+          📊 CSV
         </button>
 
         <button onclick="openPortalRulesModal()" title="Ver hierarquia de filtros e engenharia reversa dos 18 portais e sites de leilão dos EUA" class="flex items-center gap-1.5 bg-blue-900/40 hover:bg-blue-800 text-blue-100 border border-blue-400/40 font-semibold text-xs px-3 py-2 rounded-xl transition">
@@ -289,7 +298,7 @@
 
         <!-- Botão exclusivo do Rafael Campos (Desenvolvedor / Admin) -->
         <button id="btnAdminAudit" onclick="openPartnersSettingsModal('history')" class="hidden items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-slate-100 border border-slate-300/50 text-xs px-3 py-2 rounded-xl transition font-semibold">
-          🛡️ Auditoria & Config E-mail
+          🛡️ Auditoria & Sistema
         </button>
       </div>
     </div>
@@ -328,8 +337,8 @@
       <button id="btnScanNowM" onclick="triggerScanNow()" class="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold text-slate-950 bg-white/95 active:bg-white shadow">
         <span id="scanIconM" class="text-xl leading-none">🔄</span><span id="scanBtnTextM">Varrer</span>
       </button>
-      <button onclick="openSendAlertModal()" class="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-white active:bg-white/20">
-        <span class="text-xl leading-none">📧</span><span>E-mail</span>
+      <button onclick="exportFilteredPdf()" class="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-white active:bg-white/20">
+        <span class="text-xl leading-none">📄</span><span>PDF</span>
       </button>
       <button id="btnAdminAuditM" onclick="openPartnersSettingsModal('history')" class="hidden flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-white active:bg-white/20">
         <span class="text-xl leading-none">🛡️</span><span>Auditoria</span>
@@ -508,31 +517,43 @@
           </select>
         </div>
 
-        <div class="col-span-2 sm:col-span-1 flex items-center justify-between gap-2 px-1">
+        <div class="col-span-2 sm:col-span-1 flex items-center justify-between gap-2 px-1 flex-wrap">
           <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
             <input id="onlyFavCheckbox" type="checkbox" onchange="loadListings()" class="rounded bg-slate-950 border-slate-700 text-amber-500 focus:ring-0" />
-            <span>⭐ Só Favoritos</span>
+            <span>⭐ Favoritos</span>
           </label>
+          <div class="flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-lg p-0.5">
+            <button id="btnViewCards" type="button" onclick="setViewMode('cards')" class="px-2 py-1 rounded text-[11px] font-bold bg-amber-500 text-white" style="min-height:0">🃏 Cards</button>
+            <button id="btnViewList" type="button" onclick="setViewMode('list')" class="px-2 py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white" style="min-height:0">📋 Lista</button>
+          </div>
           <span id="resultsCountLabel" class="text-xs font-bold text-amber-400">0 veículos</span>
         </div>
       </div>
     </section>
 
-    <!-- PAINEL DE SELEÇÃO DIRETA POR DROPDOWN (MAKE, MODEL & GENERATION - SEM DIGITAÇÃO) -->
+    <!-- PAINEL DE SELEÇÃO ENCADEADA POR DROPDOWN (ANO → MARCA → MODELO → GERAÇÃO) -->
     <section id="quickMakeModelPanel" class="bg-gradient-to-br from-slate-900 via-slate-900/95 to-slate-950 border border-amber-500/40 rounded-2xl p-4 sm:p-5 shadow-xl space-y-3.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <span class="text-[10px] uppercase tracking-widest text-amber-400 font-bold">Seleção por Geração • Zero Erros de Digitação</span>
-          <h2 class="text-sm sm:text-base font-extrabold text-white">🚗 Escolha Marca, Modelo e Geração Específica nos Menus Dropdown</h2>
+          <span class="text-[10px] uppercase tracking-widest text-amber-400 font-bold">Filtros Encadeados • Zero Erros de Digitação</span>
+          <h2 class="text-sm sm:text-base font-extrabold text-white">🚗 Escolha 1º Ano → 2º Marca → 3º Modelo nos Menus Dropdown</h2>
         </div>
         <span id="quickCatalogCountBadge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 font-semibold">
-          Catálogo Oficial por Geração
+          Catálogo Oficial Carregado
         </span>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end text-xs">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end text-xs">
         <div>
-          <label for="quickMakeSelect" class="block text-slate-200 font-bold mb-1">1. Marca (Make) ▾</label>
+          <label for="quickYearSelect" class="block text-amber-300 font-bold mb-1">1. Ano (Year) ▾</label>
+          <select id="quickYearSelect" onchange="onQuickYearChange()"
+            class="w-full bg-slate-950 border border-amber-500/50 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-semibold focus:border-amber-400 focus:outline-none cursor-pointer">
+            <option value="">Todos os Anos (Por Geração)</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="quickMakeSelect" class="block text-slate-200 font-bold mb-1">2. Marca (Make) ▾</label>
           <select id="quickMakeSelect" onchange="onQuickMakeChange()"
             class="w-full bg-slate-950 border border-slate-700 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-semibold focus:border-amber-400 focus:outline-none cursor-pointer">
             <option value="">-- Selecione a Marca --</option>
@@ -540,7 +561,7 @@
         </div>
 
         <div>
-          <label for="quickModelSelect" class="block text-slate-200 font-bold mb-1">2. Modelo (Model) ▾</label>
+          <label for="quickModelSelect" class="block text-slate-200 font-bold mb-1">3. Modelo (Model) ▾</label>
           <select id="quickModelSelect" onchange="onQuickModelChange()" disabled
             class="w-full bg-slate-950 border border-slate-700 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-semibold focus:border-amber-400 focus:outline-none cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
             <option value="">-- Escolha a Marca --</option>
@@ -548,15 +569,15 @@
         </div>
 
         <div>
-          <label for="quickGenSelect" class="block text-amber-300 font-bold mb-1">3. Geração (Generation) ▾</label>
+          <label for="quickGenSelect" class="block text-slate-200 font-bold mb-1">4. Geração ▾</label>
           <select id="quickGenSelect" onchange="onQuickGenChange()" disabled
-            class="w-full bg-slate-950 border border-amber-500/50 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-semibold focus:border-amber-400 focus:outline-none cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
+            class="w-full bg-slate-950 border border-slate-700 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-semibold focus:border-amber-400 focus:outline-none cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
             <option value="">-- Escolha o Modelo --</option>
           </select>
         </div>
 
         <div>
-          <label for="quickTrimSelect" class="block text-slate-300 font-semibold mb-1">4. Versão / Carroceria ▾</label>
+          <label for="quickTrimSelect" class="block text-slate-300 font-semibold mb-1">5. Versão (Opc.) ▾</label>
           <select id="quickTrimSelect" disabled
             class="w-full bg-slate-950 border border-slate-700 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-medium focus:border-amber-400 focus:outline-none cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
             <option value="">Todas da geração</option>
@@ -566,9 +587,9 @@
         <div class="flex flex-col sm:flex-row gap-2">
           <button id="btnQuickLaunchScan" type="button" onclick="launchQuickDropdownSearch(false)"
             class="flex-1 px-3 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-lg transition whitespace-nowrap">
-            🚀 Buscar Geração
+            🚀 Buscar EUA
           </button>
-          <button type="button" onclick="launchQuickDropdownSearch(true)" title="Ajustar faixa de preço ($1–$1M) e porto antes de buscar"
+          <button type="button" onclick="launchQuickDropdownSearch(true)" title="Ajustar preço ($1–$1M) e porto antes de buscar"
             class="px-2.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/70 font-semibold text-xs transition whitespace-nowrap">
             ⚙️
           </button>
@@ -624,33 +645,43 @@
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- SELETOR ENCADEADO 0: ANO BASE (OPCIONAL P/ FILTRAR MARCAS DO ANO) -->
+            <div class="sm:col-span-2">
+              <div class="flex items-center justify-between mb-1">
+                <label for="wlBaseYearSelect" class="block text-amber-300 font-extrabold">1. Ano Desejado (Opcional — filtra Marcas & Modelos daquele ano) ▾</label>
+                <span class="text-[10px] text-slate-400 font-mono">Encadeado: Ano → Marca → Modelo</span>
+              </div>
+              <select id="wlBaseYearSelect" onchange="onModalBaseYearChange()"
+                class="w-full bg-slate-900 border border-amber-500/50 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-semibold focus:border-amber-400 cursor-pointer">
+                <option value="">Todos os Anos (Escolher por Geração abaixo)</option>
+              </select>
+            </div>
+
             <!-- SELETOR DEPENDENTE 1: MARCA PADRONIZADA (MAKE DROPDOWN) -->
             <div>
               <div class="flex items-center justify-between mb-1">
-                <label for="wlMakeSelect" class="block text-slate-100 font-bold">1. Marca (Make) ▾</label>
+                <label for="wlMakeSelect" class="block text-slate-100 font-bold">2. Marca (Make) ▾</label>
                 <span class="text-[10px] text-amber-400 font-mono">Lista Oficial A–Z</span>
               </div>
               <select id="wlMakeSelect" onchange="onTaxonomyMakeChange()" required
                 class="w-full bg-slate-900 border border-slate-700 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-semibold focus:border-amber-400 focus:ring-1 focus:ring-amber-400 cursor-pointer">
                 <option value="">-- Selecione a Marca (Make) --</option>
               </select>
-              <input id="wlMakeCustom" type="text" oninput="onCustomMakeInput()" placeholder="Digite a marca personalizada..."
-                class="w-full bg-slate-900 border border-amber-500/70 rounded-xl px-3 py-2 text-white mt-1.5 hidden" />
+              <input id="wlMakeCustom" type="hidden" value="" />
               <input type="hidden" id="wlMake" />
             </div>
 
             <!-- SELETOR DEPENDENTE 2: MODELO PADRONIZADO (MODEL DROPDOWN) -->
             <div>
               <div class="flex items-center justify-between mb-1">
-                <label for="wlModelSelect" class="block text-slate-100 font-bold">2. Modelo (Model) ▾</label>
-                <span class="text-[10px] text-amber-400 font-mono">Modelos da Marca</span>
+                <label for="wlModelSelect" class="block text-slate-100 font-bold">3. Modelo (Model) ▾</label>
+                <span class="text-[10px] text-amber-400 font-mono">Modelos do Recorte</span>
               </div>
               <select id="wlModelSelect" onchange="onTaxonomyModelChange()" disabled required
                 class="w-full bg-slate-900 border border-slate-700 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-semibold focus:border-amber-400 focus:ring-1 focus:ring-amber-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
                 <option value="">-- Selecione a Marca primeiro --</option>
               </select>
-              <input id="wlModelCustom" type="text" oninput="onCustomModelInput()" placeholder="Digite o modelo específico..."
-                class="w-full bg-slate-900 border border-amber-500/70 rounded-xl px-3 py-2 text-white mt-1.5 hidden" />
+              <input id="wlModelCustom" type="hidden" value="" />
               <input type="hidden" id="wlModelPrimary" />
             </div>
 
@@ -821,15 +852,15 @@
           </div>
         </div>
 
-        <!-- Seção de Agendamento & Alertas por E-mail -->
+        <!-- Seção de Frequência de Busca (Padrão Manual • Sem E-mail Automático) -->
         <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-4 space-y-3">
-          <div class="text-xs font-bold text-amber-400">⏰ Frequência de Monitoramento & Notificações por E-mail</div>
+          <div class="text-xs font-bold text-amber-400">⏰ Frequência da Busca (Listagem Direta & Exportação PDF)</div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-slate-400 mb-1">Modo de Agendamento</label>
+              <label class="block text-slate-400 mb-1">Modo de Execução</label>
               <select id="wlScheduleMode" onchange="toggleScheduleModeUI()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white">
-                <option value="manual_only" selected>Apenas manual (busca única)</option>
+                <option value="manual_only" selected>Apenas manual (busca única sob demanda)</option>
                 <option value="times_per_day">Rodar X vezes por dia</option>
                 <option value="times_per_week">Rodar X vezes na semana</option>
                 <option value="fixed_hours">Horários fixos do dia</option>
@@ -863,25 +894,15 @@
                 class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white" />
             </div>
 
-            <div>
-              <label class="block text-slate-400 mb-1">Destinatário do E-mail</label>
-              <select id="wlNotifyTarget" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white">
-                <option value="owner">Quem criou a pesquisa</option>
-                <option value="both">Todos os Usuários Cadastrados</option>
-              </select>
+            <div class="hidden">
+              <select id="wlNotifyTarget"><option value="owner" selected>owner</option></select>
+              <input id="wlNotifyOnlyInteresting" type="checkbox" checked />
+              <input id="wlMinAlertScore" type="number" value="55" />
             </div>
           </div>
-
-          <div class="flex flex-wrap items-center gap-4 pt-1">
-            <label class="inline-flex items-center gap-2 text-slate-200 cursor-pointer">
-              <input id="wlNotifyOnlyInteresting" type="checkbox" checked class="rounded bg-slate-900 border-slate-700 text-amber-500" />
-              <span>Só enviar e-mail se houver <strong>veículo NOVO relevante</strong> ou <strong>queda de preço</strong></span>
-            </label>
-            <div class="flex items-center gap-1.5">
-              <span class="text-slate-400">Score mín. p/ alerta:</span>
-              <input id="wlMinAlertScore" type="number" value="55" min="10" max="95" class="w-16 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white text-center" />
-            </div>
-          </div>
+          <p class="text-[11px] text-slate-400">
+            Envio de e-mail automático desativado: avalie os veículos diretamente na lista e exporte em PDF clicável ou CSV quando desejar.
+          </p>
         </div>
 
         <!-- Alerta de Inconsistência de Dados (Validação Prévia do Formulário) -->
@@ -1158,10 +1179,14 @@
     let allWatchlists = [];
     let activeWatchlistId = null;
     let taxonomyMakes = [];
+    let taxonomyYears = [];
+    let quickYearFilteredMakes = [];
+    let modalYearFilteredMakes = [];
     let portalRules = [];
     let systemSettings = {};
     let currentTierFilter = 'all';
     let currentSourceFilter = 'all';
+    let currentViewMode = 'cards';
     let isCreatingWatchlist = false;
     let wlTitleManuallyEdited = false;
     let currentListings = [];
@@ -1663,14 +1688,7 @@
       searchTimer = setTimeout(loadListings, 240);
     }
 
-    async function loadListings() {
-      if (!activeWatchlistId) {
-        currentListings = [];
-        document.getElementById('resultsCountLabel').textContent = '0 veículos';
-        renderListingsGrid([]);
-        return;
-      }
-
+    function buildListingsFilterParams() {
       const params = new URLSearchParams();
       params.set('watchlist_id', activeWatchlistId);
       params.set('source', currentSourceFilter);
@@ -1692,7 +1710,105 @@
       const q = document.getElementById('searchInput').value.trim();
       if (q) params.set('search', q);
       params.set('sort_by', document.getElementById('sortSelect').value);
+      return params;
+    }
 
+    function setViewMode(mode) {
+      currentViewMode = mode === 'list' ? 'list' : 'cards';
+      const btnC = document.getElementById('btnViewCards');
+      const btnL = document.getElementById('btnViewList');
+      if (btnC && btnL) {
+        if (currentViewMode === 'cards') {
+          btnC.className = 'px-2 py-1 rounded text-[11px] font-bold bg-amber-500 text-white';
+          btnL.className = 'px-2 py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white';
+        } else {
+          btnL.className = 'px-2 py-1 rounded text-[11px] font-bold bg-amber-500 text-white';
+          btnC.className = 'px-2 py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white';
+        }
+      }
+      renderListingsGrid(currentListings);
+    }
+
+    async function exportFilteredPdf() {
+      if (!authToken) authToken = localStorage.getItem('cch_token') || '';
+      if (!authToken || !currentPartner) {
+        showLoginModal();
+        showToast('Faça login para gerar o PDF.');
+        return;
+      }
+      if (!activeWatchlistId) {
+        showToast('Selecione ou crie uma pesquisa antes de exportar o PDF.');
+        return;
+      }
+      showToast('Gerando PDF com links dos anúncios...');
+      try {
+        const params = buildListingsFilterParams();
+        const res = await fetch(`/api/listings/export/pdf?${params.toString()}`, { headers: apiHeaders() });
+        if (res.status === 401) {
+          showLoginModal();
+          return;
+        }
+        if (!res.ok) {
+          showToast('Erro ao gerar PDF.');
+          return;
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `classic-car-hunter-wl${activeWatchlistId}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        showToast('PDF baixado com sucesso!');
+      } catch (err) {
+        showToast('Falha ao baixar PDF: ' + err.message);
+      }
+    }
+
+    async function exportFilteredCsv() {
+      if (!authToken) authToken = localStorage.getItem('cch_token') || '';
+      if (!authToken || !currentPartner) {
+        showLoginModal();
+        showToast('Faça login para exportar CSV.');
+        return;
+      }
+      if (!activeWatchlistId) {
+        showToast('Selecione ou crie uma pesquisa antes de exportar CSV.');
+        return;
+      }
+      try {
+        const params = buildListingsFilterParams();
+        const res = await fetch(`/api/listings/export/csv?${params.toString()}`, { headers: apiHeaders() });
+        if (!res.ok) {
+          showToast('Erro ao exportar CSV.');
+          return;
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `classic-car-hunter-wl${activeWatchlistId}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        showToast('Planilha CSV exportada com sucesso!');
+      } catch (err) {
+        showToast('Falha ao exportar CSV: ' + err.message);
+      }
+    }
+
+    async function loadListings() {
+      if (!activeWatchlistId) {
+        currentListings = [];
+        document.getElementById('resultsCountLabel').textContent = '0 veículos';
+        renderListingsGrid([]);
+        return;
+      }
+
+      const params = buildListingsFilterParams();
       const res = await fetch(`/api/listings?${params.toString()}`, { headers: apiHeaders(), cache: 'no-store' });
       if (!res.ok) return;
       const data = await res.json();
@@ -1704,16 +1820,17 @@
     function renderListingsGrid(items) {
       const grid = document.getElementById('listingsGrid');
       if (!activeWatchlistId) {
+        grid.className = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4';
         grid.innerHTML = `
           <div class="col-span-full bg-slate-900/70 border border-slate-800 rounded-2xl p-12 text-center space-y-4">
             <div class="text-4xl">🏁</div>
             <div class="text-lg font-extrabold text-white">Busca Nationwide & Leilões • Nenhum Veículo Selecionado</div>
             <p class="text-xs text-slate-400 max-w-xl mx-auto leading-relaxed">
-              Para buscar um veículo em todo os EUA (Nationwide) nos <strong>18 principais portais e sites de leilão americanos</strong> (Mecum, Barrett-Jackson, Bring a Trailer, RM Sotheby's, Bonhams, Hagerty Marketplace, PCarMarket, Cars &amp; Bids, Copart, IAAI, eBay Motors, Hemmings, ClassicCars.com, AutoTrader Classics, Classic.com, Cars.com, CarGurus e Streetside Classics), clique abaixo ou selecione uma pesquisa salva.
+              Use o menu encadeado acima (<strong>1º Ano → 2º Marca → 3º Modelo</strong>) para buscar nos <strong>18 portais e leilões dos EUA</strong>, avaliar os carros diretamente na listagem e exportar PDF clicável.
             </p>
             <div class="pt-1">
               <button onclick="openWatchlistModal(true)" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-lg transition">
-                + Pesquisar um Carro Específico Agora
+                + Nova Pesquisa Completa
               </button>
             </div>
           </div>
@@ -1722,11 +1839,12 @@
       }
 
       if (!items.length) {
+        grid.className = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4';
         grid.innerHTML = `
           <div class="col-span-full bg-slate-900/70 border border-slate-800 rounded-2xl p-10 text-center space-y-3">
             <div class="text-3xl">🔎</div>
             <div class="text-base font-bold text-white">Nenhum veículo encontrado para este filtro</div>
-            <p class="text-xs text-slate-400 max-w-md mx-auto">Clique em "Varrer 18 Portais dos EUA" no topo para buscar anúncios e leilões ao vivo ou ajuste o slider de preço ($1 – $1M).</p>
+            <p class="text-xs text-slate-400 max-w-md mx-auto">Clique em "Varrer 18 Portais dos EUA" no topo para buscar anúncios e leilões ao vivo, amplie para Nationwide ou ajuste o slider de preço ($1 – $1M).</p>
           </div>
         `;
         return;
@@ -1754,6 +1872,47 @@
       };
       const activeWl = allWatchlists.find(w => w.id === activeWatchlistId) || {};
       const basePortName = activeWl.target_city || 'Deerfield Beach';
+
+      if (currentViewMode === 'list') {
+        grid.className = 'col-span-full space-y-2';
+        grid.innerHTML = items.map((it, idx) => {
+          const srcBadge = sourceColors[it.source] || 'bg-slate-800 text-slate-300';
+          const scoreVal = Number(it.match_score) || 0;
+          const imp = it.import_estimate;
+          const distStr = it.distance_miles != null ? `${Math.round(it.distance_miles)} mi` : 'EUA';
+          const thumbHtml = it.image_url
+            ? `<img src="${safeUrl(it.image_url)}" alt="${escapeHtml(it.title)}" loading="lazy" onerror="this.style.display='none'" class="w-20 h-14 object-cover rounded-lg shrink-0 bg-slate-950" />`
+            : `<div class="w-20 h-14 rounded-lg shrink-0 bg-slate-950 flex items-center justify-center text-[10px] text-slate-600">Sem foto</div>`;
+          return `
+            <div class="bg-slate-900 border border-slate-800 hover:border-amber-500/50 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0 flex-1">
+                ${thumbHtml}
+                <div class="min-w-0 space-y-1">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded border ${srcBadge}">${escapeHtml(it.source)}</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-200">Score ${scoreVal}</span>
+                    <span class="text-[11px] text-slate-400">📍 ${escapeHtml(it.location || 'EUA')} (${distStr})</span>
+                  </div>
+                  <div class="font-bold text-white text-xs sm:text-sm truncate" title="${escapeHtml(it.title)}">${escapeHtml(it.title)}</div>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <div class="text-right pr-2">
+                  <div class="text-sm font-black text-emerald-400">${escapeHtml(it.price_display || 'Sob consulta')}</div>
+                  ${imp ? `<div class="text-[10px] text-amber-300 font-semibold">${escapeHtml(imp.short_display)}</div>` : ''}
+                </div>
+                <button onclick="toggleFavorite('${encodeURIComponent(it.id)}', ${!it.is_favorite})" class="px-2.5 py-1.5 rounded-lg text-xs border ${it.is_favorite ? 'bg-rose-500/20 border-rose-500/40 text-rose-300 font-bold' : 'bg-slate-800 border-slate-700 text-slate-300'}" title="Favoritar">${it.is_favorite ? '⭐' : '☆'}</button>
+                <button onclick="openImportCalcModal(${idx})" class="px-2.5 py-1.5 rounded-lg text-xs bg-sky-500/15 text-sky-300 border border-sky-500/30 font-semibold" title="Simular Importação BR">🚢 BR</button>
+                <button onclick="dismissListing('${encodeURIComponent(it.id)}')" class="px-2 py-1.5 rounded-lg text-xs bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300" title="Descartar">✕</button>
+                <a href="${safeUrl(it.url)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">Abrir Link ↗</a>
+              </div>
+            </div>
+          `;
+        }).join('');
+        return;
+      }
+
+      grid.className = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4';
 
       grid.innerHTML = items.map((it, idx) => {
         const srcBadge = sourceColors[it.source] || 'bg-slate-800 text-slate-300';
@@ -2009,18 +2168,47 @@
       }
     }
 
+    function filterMakesByYearLocal(makesList, yrVal) {
+      if (!yrVal) return makesList;
+      const y = Number(yrVal);
+      if (!y) return makesList;
+      const out = [];
+      for (const mk of makesList) {
+        const models = (mk.models || []).filter(md => {
+          const ymn = Number(md.year_min_typical || 1900);
+          const ymx = Number(md.year_max_typical || 2026);
+          return ymn <= y && y <= ymx;
+        }).map(md => {
+          const gens = (md.generations || []).filter(g => Number(g.year_min || 1900) <= y && y <= Number(g.year_max || 2026));
+          return { ...md, generations: gens };
+        });
+        if (models.length > 0) {
+          out.push({ ...mk, models });
+        }
+      }
+      return out;
+    }
+
     async function loadTaxonomy() {
       try {
-        const [resTax, resPortals] = await Promise.all([
+        const [resTax, resYears, resPortals] = await Promise.all([
           fetch('/api/taxonomy', { headers: apiHeaders(), cache: 'no-store' }),
+          fetch('/api/taxonomy/years', { headers: apiHeaders(), cache: 'no-store' }),
           fetch('/api/taxonomy/portals', { headers: apiHeaders(), cache: 'no-store' })
         ]);
         if (resTax.ok) {
           const d = await resTax.json();
           taxonomyMakes = d.makes || [];
-          populateMakeDropdown();
-          populateQuickMakeDropdown();
+          quickYearFilteredMakes = taxonomyMakes;
+          modalYearFilteredMakes = taxonomyMakes;
         }
+        if (resYears.ok) {
+          const dy = await resYears.json();
+          taxonomyYears = dy.years || [];
+        }
+        populateYearFilterDropdowns();
+        populateMakeDropdown();
+        populateQuickMakeDropdown();
         if (resPortals.ok) {
           const dp = await resPortals.json();
           portalRules = dp.portals || [];
@@ -2031,25 +2219,74 @@
       }
     }
 
+    function populateYearFilterDropdowns() {
+      const years = taxonomyYears.length ? taxonomyYears : Array.from({ length: 116 }, (_, i) => 2024 - i);
+      const opts = '<option value="">Todos os Anos (Escolher por Geração)</option>' +
+        years.map(y => `<option value="${y}">${y}</option>`).join('');
+      const qYr = document.getElementById('quickYearSelect');
+      if (qYr) {
+        const prev = qYr.value;
+        qYr.innerHTML = opts;
+        if (prev) qYr.value = prev;
+      }
+      const mYr = document.getElementById('wlBaseYearSelect');
+      if (mYr) {
+        const prevM = mYr.value;
+        mYr.innerHTML = opts;
+        if (prevM) mYr.value = prevM;
+      }
+    }
+
+    async function onQuickYearChange() {
+      const qYr = document.getElementById('quickYearSelect');
+      const yrVal = (qYr?.value || '').trim();
+      if (yrVal) {
+        try {
+          const res = await fetch(`/api/taxonomy?year=${encodeURIComponent(yrVal)}`, { headers: apiHeaders(), cache: 'no-store' });
+          if (res.ok) {
+            const d = await res.json();
+            quickYearFilteredMakes = d.makes || [];
+          } else {
+            quickYearFilteredMakes = filterMakesByYearLocal(taxonomyMakes, yrVal);
+          }
+        } catch (_) {
+          quickYearFilteredMakes = filterMakesByYearLocal(taxonomyMakes, yrVal);
+        }
+      } else {
+        quickYearFilteredMakes = taxonomyMakes;
+      }
+      populateQuickMakeDropdown();
+      onQuickMakeChange();
+    }
+
     function populateQuickMakeDropdown() {
       const qMake = document.getElementById('quickMakeSelect');
       const badge = document.getElementById('quickCatalogCountBadge');
-      if (badge && taxonomyMakes.length > 0) {
-        const totalModels = taxonomyMakes.reduce((acc, m) => acc + ((m.models && m.models.length) || 0), 0);
-        const totalGens = taxonomyMakes.reduce(
+      const activeMakes = quickYearFilteredMakes.length ? quickYearFilteredMakes : taxonomyMakes;
+      const qYrVal = (document.getElementById('quickYearSelect')?.value || '').trim();
+      if (badge && activeMakes.length > 0) {
+        const totalModels = activeMakes.reduce((acc, m) => acc + ((m.models && m.models.length) || 0), 0);
+        const totalGens = activeMakes.reduce(
           (acc, m) => acc + (m.models || []).reduce((a2, md) => a2 + getModelGenerations(md).length, 0),
           0
         );
-        badge.textContent = `${taxonomyMakes.length} Marcas • ${totalModels} Modelos • ${totalGens} Gerações`;
+        badge.textContent = qYrVal
+          ? `Ano ${qYrVal}: ${activeMakes.length} Marcas • ${totalModels} Modelos`
+          : `${activeMakes.length} Marcas • ${totalModels} Modelos • ${totalGens} Gerações`;
       }
       if (!qMake) return;
       const prevVal = qMake.value;
       qMake.innerHTML = '<option value="">-- Selecione a Marca --</option>' +
-        taxonomyMakes.map(m => `<option value="${escapeHtml(m.canonical_name)}">${escapeHtml(m.canonical_name)} (${escapeHtml(m.country)})</option>`).join('');
-      if (prevVal) qMake.value = prevVal;
+        activeMakes.map(m => `<option value="${escapeHtml(m.canonical_name)}">${escapeHtml(m.canonical_name)} (${escapeHtml(m.country)})</option>`).join('');
+      if (prevVal && activeMakes.some(m => m.canonical_name === prevVal)) {
+        qMake.value = prevVal;
+      } else {
+        qMake.value = '';
+      }
     }
 
-    function onQuickMakeChange() {
+    async function onQuickMakeChange() {
+      const qYrVal = (document.getElementById('quickYearSelect')?.value || '').trim();
       const qMake = document.getElementById('quickMakeSelect');
       const qModel = document.getElementById('quickModelSelect');
       const qGen = document.getElementById('quickGenSelect');
@@ -2065,8 +2302,23 @@
         qTrim.innerHTML = '<option value="">Todas da geração</option>';
         return;
       }
-      const makeObj = taxonomyMakes.find(m => m.canonical_name.toLowerCase() === makeVal.toLowerCase());
-      const models = (makeObj && makeObj.models) ? makeObj.models : [];
+
+      const activeMakes = quickYearFilteredMakes.length ? quickYearFilteredMakes : taxonomyMakes;
+      const makeObj = activeMakes.find(m => m.canonical_name.toLowerCase() === makeVal.toLowerCase());
+      let models = (makeObj && makeObj.models) ? makeObj.models : [];
+      if (qYrVal) {
+        try {
+          const rMod = await fetch(`/api/taxonomy/models?make=${encodeURIComponent(makeVal)}&year=${encodeURIComponent(qYrVal)}`, { headers: apiHeaders(), cache: 'no-store' });
+          if (rMod.ok) {
+            const dm = await rMod.json();
+            if (Array.isArray(dm.models)) {
+              models = dm.models;
+              if (makeObj) makeObj.models = models;
+            }
+          }
+        } catch (_) {}
+      }
+
       qModel.disabled = false;
       qModel.innerHTML = '<option value="">-- Selecione o Modelo --</option>' +
         models.map(m => {
@@ -2080,12 +2332,14 @@
     }
 
     function onQuickModelChange() {
+      const qYrVal = (document.getElementById('quickYearSelect')?.value || '').trim();
       const qMake = document.getElementById('quickMakeSelect');
       const qModel = document.getElementById('quickModelSelect');
       const qGen = document.getElementById('quickGenSelect');
       const qTrim = document.getElementById('quickTrimSelect');
       if (!qMake || !qModel || !qGen || !qTrim) return;
-      const makeObj = taxonomyMakes.find(m => m.canonical_name.toLowerCase() === qMake.value.toLowerCase());
+      const activeMakes = quickYearFilteredMakes.length ? quickYearFilteredMakes : taxonomyMakes;
+      const makeObj = activeMakes.find(m => m.canonical_name.toLowerCase() === qMake.value.toLowerCase());
       const modelObj = makeObj ? (makeObj.models || []).find(m => m.canonical_name.toLowerCase() === qModel.value.toLowerCase()) : null;
       if (!modelObj) {
         qGen.disabled = true;
@@ -2096,9 +2350,13 @@
       }
       const gens = getModelGenerations(modelObj);
       qGen.disabled = false;
-      qGen.innerHTML = (gens.length > 1 ? '<option value="">-- Selecione a Geração Específica --</option>' : '') +
+      qGen.innerHTML = (gens.length > 1 ? '<option value="">-- Selecione a Geração --</option>' : '') +
         gens.map((g, idx) => `<option value="${idx}" data-ymin="${g.year_min}" data-ymax="${g.year_max}" data-short-name="${escapeHtml(g.short_name || '')}">${escapeHtml(g.label)}</option>`).join('');
-      if (gens.length === 1) {
+      if (qYrVal) {
+        const yNum = Number(qYrVal);
+        const matchIdx = gens.findIndex(g => Number(g.year_min) <= yNum && yNum <= Number(g.year_max));
+        qGen.value = matchIdx >= 0 ? String(matchIdx) : '0';
+      } else if (gens.length === 1) {
         qGen.value = '0';
       }
       onQuickGenChange();
@@ -2110,7 +2368,8 @@
       const qGen = document.getElementById('quickGenSelect');
       const qTrim = document.getElementById('quickTrimSelect');
       if (!qMake || !qModel || !qGen || !qTrim) return;
-      const makeObj = taxonomyMakes.find(m => m.canonical_name.toLowerCase() === qMake.value.toLowerCase());
+      const activeMakes = quickYearFilteredMakes.length ? quickYearFilteredMakes : taxonomyMakes;
+      const makeObj = activeMakes.find(m => m.canonical_name.toLowerCase() === qMake.value.toLowerCase());
       const modelObj = makeObj ? (makeObj.models || []).find(m => m.canonical_name.toLowerCase() === qModel.value.toLowerCase()) : null;
       const gens = getModelGenerations(modelObj);
       const genIdx = qGen.value !== '' ? parseInt(qGen.value, 10) : -1;
@@ -2136,6 +2395,7 @@
         showToast('Faça login para buscar veículos nos 18 portais dos EUA.');
         return;
       }
+      const qYrVal = (document.getElementById('quickYearSelect')?.value || '').trim();
       const makeVal = (document.getElementById('quickMakeSelect')?.value || '').trim();
       const modelVal = (document.getElementById('quickModelSelect')?.value || '').trim();
       const genIdxStr = document.getElementById('quickGenSelect')?.value ?? '';
@@ -2151,24 +2411,25 @@
         document.getElementById('quickModelSelect')?.focus();
         return;
       }
-      if (genIdxStr === '') {
-        showToast('Selecione a Geração específica do modelo para não misturar anos diferentes.');
+      if (genIdxStr === '' && !qYrVal) {
+        showToast('Selecione o Ano ou a Geração específica do modelo para não misturar anos diferentes.');
         document.getElementById('quickGenSelect')?.focus();
         return;
       }
 
-      const makeObj = taxonomyMakes.find(m => m.canonical_name.toLowerCase() === makeVal.toLowerCase());
+      const activeMakes = quickYearFilteredMakes.length ? quickYearFilteredMakes : taxonomyMakes;
+      const makeObj = activeMakes.find(m => m.canonical_name.toLowerCase() === makeVal.toLowerCase());
       const modelObj = makeObj ? (makeObj.models || []).find(m => m.canonical_name.toLowerCase() === modelVal.toLowerCase()) : null;
       const gens = getModelGenerations(modelObj);
-      const genObj = gens[parseInt(genIdxStr, 10)] || gens[0];
-      const ymin = genObj ? genObj.year_min : 1960;
-      const ymax = genObj ? genObj.year_max : 1970;
+      const genObj = genIdxStr !== '' ? (gens[parseInt(genIdxStr, 10)] || gens[0]) : gens[0];
+      const ymin = qYrVal ? Number(qYrVal) : (genObj ? genObj.year_min : 1960);
+      const ymax = qYrVal ? Number(qYrVal) : (genObj ? genObj.year_max : 1970);
       const genShort = (genObj && genObj.short_name && genObj.short_name !== 'Geração Clássica' && genObj.short_name !== 'Ano Único')
         ? ` • ${genObj.short_name}`
         : '';
 
       if (openOptionsModal) {
-        await openWatchlistModal(true, { make: makeVal, model: modelVal, genIndex: parseInt(genIdxStr, 10), trim: trimVal, ymin, ymax });
+        await openWatchlistModal(true, { year: qYrVal, make: makeVal, model: modelVal, genIndex: genIdxStr !== '' ? parseInt(genIdxStr, 10) : 0, trim: trimVal, ymin, ymax });
         return;
       }
 
@@ -2203,7 +2464,7 @@
           notify_only_new_interesting: 1,
           min_alert_score: 55,
           sources: ALL_18_SOURCES,
-          auto_notify_email: 1,
+          auto_notify_email: 0,
           auto_notify_whatsapp: 0,
           is_active: 1
         };
@@ -2221,28 +2482,49 @@
       } finally {
         if (btn) {
           btn.disabled = false;
-          btn.textContent = '🚀 Buscar Geração';
+          btn.textContent = '🚀 Buscar EUA';
         }
       }
+    }
+
+    async function onModalBaseYearChange() {
+      const mYrVal = (document.getElementById('wlBaseYearSelect')?.value || '').trim();
+      if (mYrVal) {
+        try {
+          const res = await fetch(`/api/taxonomy?year=${encodeURIComponent(mYrVal)}`, { headers: apiHeaders(), cache: 'no-store' });
+          if (res.ok) {
+            const d = await res.json();
+            modalYearFilteredMakes = d.makes || [];
+          } else {
+            modalYearFilteredMakes = filterMakesByYearLocal(taxonomyMakes, mYrVal);
+          }
+        } catch (_) {
+          modalYearFilteredMakes = filterMakesByYearLocal(taxonomyMakes, mYrVal);
+        }
+        document.getElementById('wlYearMin').value = String(mYrVal);
+        document.getElementById('wlYearMax').value = String(mYrVal);
+      } else {
+        modalYearFilteredMakes = taxonomyMakes;
+      }
+      const prevMake = document.getElementById('wlMake')?.value || '';
+      populateMakeDropdown(prevMake);
+      onTaxonomyMakeChange('');
     }
 
     function populateMakeDropdown(selectedMake = '') {
       const sel = document.getElementById('wlMakeSelect');
       if (!sel) return;
+      const activeMakes = modalYearFilteredMakes.length ? modalYearFilteredMakes : taxonomyMakes;
       sel.innerHTML = '<option value="">-- Selecione a Marca (Make) --</option>' +
-        taxonomyMakes.map(m => `<option value="${escapeHtml(m.canonical_name)}">${escapeHtml(m.canonical_name)} (${escapeHtml(m.country)})</option>`).join('') +
-        '<option value="__custom__">➕ [ Outra Marca Não Listada... ]</option>';
+        activeMakes.map(m => `<option value="${escapeHtml(m.canonical_name)}">${escapeHtml(m.canonical_name)} (${escapeHtml(m.country)})</option>`).join('');
       if (selectedMake) {
-        const found = taxonomyMakes.find(m => m.canonical_name.toLowerCase() === selectedMake.toLowerCase());
+        const found = activeMakes.find(m => m.canonical_name.toLowerCase() === selectedMake.toLowerCase());
         if (found) {
           sel.value = found.canonical_name;
           document.getElementById('wlMake').value = found.canonical_name;
-          document.getElementById('wlMakeCustom').classList.add('hidden');
         } else {
-          sel.value = '__custom__';
-          document.getElementById('wlMake').value = selectedMake;
-          document.getElementById('wlMakeCustom').value = selectedMake;
-          document.getElementById('wlMakeCustom').classList.remove('hidden');
+          sel.value = '';
+          document.getElementById('wlMake').value = '';
         }
       }
     }
@@ -2259,45 +2541,18 @@
     function onTaxonomyMakeChange(targetModel = '') {
       clearConsistencyError();
       const sel = document.getElementById('wlMakeSelect');
-      const customInput = document.getElementById('wlMakeCustom');
       const hiddenMake = document.getElementById('wlMake');
       const modelSel = document.getElementById('wlModelSelect');
-      const modelCustom = document.getElementById('wlModelCustom');
       const hiddenModel = document.getElementById('wlModelPrimary');
       const genSel = document.getElementById('wlGenSelect');
       const trimSel = document.getElementById('wlTrimSelect');
       const variantsBox = document.getElementById('wlVariantsBox');
 
       const val = sel.value;
-      if (val === '__custom__') {
-        customInput.classList.remove('hidden');
-        customInput.focus();
-        hiddenMake.value = customInput.value.trim();
-        modelSel.disabled = false;
-        modelSel.innerHTML = '<option value="__custom__">➕ [ Digitar Modelo Personalizado ]</option>';
-        modelSel.value = '__custom__';
-        modelCustom.classList.remove('hidden');
-        hiddenModel.value = modelCustom.value.trim();
-        if (genSel) {
-          genSel.disabled = false;
-          genSel.innerHTML = '<option value="__custom_years__">Definir faixa de anos manualmente abaixo</option>';
-          genSel.value = '__custom_years__';
-        }
-        if (trimSel) {
-          trimSel.disabled = true;
-          trimSel.innerHTML = '<option value="">Todas as versões da geração</option>';
-        }
-        variantsBox.classList.add('hidden');
-        syncAutoWatchlistTitle();
-        return;
-      }
-
-      customInput.classList.add('hidden');
       if (!val) {
         hiddenMake.value = '';
         modelSel.disabled = true;
         modelSel.innerHTML = '<option value="">-- Selecione a Marca primeiro --</option>';
-        modelCustom.classList.add('hidden');
         hiddenModel.value = '';
         if (genSel) {
           genSel.disabled = true;
@@ -2313,7 +2568,8 @@
       }
 
       hiddenMake.value = val;
-      const makeObj = taxonomyMakes.find(m => m.canonical_name.toLowerCase() === val.toLowerCase());
+      const activeMakes = modalYearFilteredMakes.length ? modalYearFilteredMakes : taxonomyMakes;
+      const makeObj = activeMakes.find(m => m.canonical_name.toLowerCase() === val.toLowerCase());
       const models = (makeObj && makeObj.models) ? makeObj.models : [];
 
       modelSel.disabled = false;
@@ -2321,80 +2577,42 @@
         models.map(m => {
           const gCount = getModelGenerations(m).length;
           return `<option value="${escapeHtml(m.canonical_name)}">${escapeHtml(m.canonical_name)} (${gCount} ${gCount === 1 ? 'geração' : 'gerações'})</option>`;
-        }).join('') +
-        '<option value="__custom__">➕ [ Outro Modelo Não Listado... ]</option>';
+        }).join('');
 
       if (targetModel) {
         const foundMod = findMatchingModelInMake(models, targetModel);
         if (foundMod) {
           modelSel.value = foundMod.canonical_name;
-          modelCustom.classList.add('hidden');
           hiddenModel.value = foundMod.canonical_name;
           onTaxonomyModelChange();
-        } else {
-          modelSel.value = '__custom__';
-          modelCustom.classList.remove('hidden');
-          modelCustom.value = targetModel;
-          hiddenModel.value = targetModel;
-          if (genSel) {
-            genSel.disabled = false;
-            genSel.innerHTML = '<option value="__custom_years__">Faixa de anos definida abaixo</option>';
-            genSel.value = '__custom_years__';
-          }
-          if (trimSel) {
-            trimSel.disabled = true;
-            trimSel.innerHTML = '<option value="">Todas as versões da geração</option>';
-          }
-          variantsBox.classList.add('hidden');
-          syncAutoWatchlistTitle();
+          return;
         }
-      } else {
-        modelCustom.classList.add('hidden');
-        hiddenModel.value = '';
-        if (genSel) {
-          genSel.disabled = true;
-          genSel.innerHTML = '<option value="">-- Selecione o Modelo acima para escolher a Geração --</option>';
-        }
-        if (trimSel) {
-          trimSel.disabled = true;
-          trimSel.innerHTML = '<option value="">Todas as versões da geração</option>';
-        }
-        variantsBox.classList.add('hidden');
-        syncAutoWatchlistTitle();
       }
+      hiddenModel.value = '';
+      if (genSel) {
+        genSel.disabled = true;
+        genSel.innerHTML = '<option value="">-- Selecione o Modelo acima para escolher a Geração --</option>';
+      }
+      if (trimSel) {
+        trimSel.disabled = true;
+        trimSel.innerHTML = '<option value="">Todas as versões da geração</option>';
+      }
+      variantsBox.classList.add('hidden');
+      syncAutoWatchlistTitle();
     }
 
     function onTaxonomyModelChange(preferredGenIdx = null) {
       clearConsistencyError();
       initYearDropdowns();
+      const baseYr = (document.getElementById('wlBaseYearSelect')?.value || '').trim();
       const makeSel = document.getElementById('wlMakeSelect');
       const modelSel = document.getElementById('wlModelSelect');
-      const modelCustom = document.getElementById('wlModelCustom');
       const hiddenModel = document.getElementById('wlModelPrimary');
       const genSel = document.getElementById('wlGenSelect');
       const trimSel = document.getElementById('wlTrimSelect');
       const variantsBox = document.getElementById('wlVariantsBox');
 
       const val = modelSel.value;
-      if (val === '__custom__') {
-        modelCustom.classList.remove('hidden');
-        modelCustom.focus();
-        hiddenModel.value = modelCustom.value.trim();
-        if (genSel) {
-          genSel.disabled = false;
-          genSel.innerHTML = '<option value="__custom_years__">Definir faixa de anos manualmente abaixo</option>';
-          genSel.value = '__custom_years__';
-        }
-        if (trimSel) {
-          trimSel.disabled = true;
-          trimSel.innerHTML = '<option value="">Todas as versões da geração</option>';
-        }
-        variantsBox.classList.add('hidden');
-        syncAutoWatchlistTitle();
-        return;
-      }
-
-      modelCustom.classList.add('hidden');
       if (!val) {
         hiddenModel.value = '';
         if (genSel) {
@@ -2412,7 +2630,8 @@
 
       hiddenModel.value = val;
 
-      const makeObj = taxonomyMakes.find(m => m.canonical_name.toLowerCase() === makeSel.value.toLowerCase());
+      const activeMakes = modalYearFilteredMakes.length ? modalYearFilteredMakes : taxonomyMakes;
+      const makeObj = activeMakes.find(m => m.canonical_name.toLowerCase() === makeSel.value.toLowerCase());
       const modelObj = makeObj ? (makeObj.models || []).find(m => m.canonical_name.toLowerCase() === val.toLowerCase()) : null;
       const gens = getModelGenerations(modelObj);
 
@@ -2423,7 +2642,11 @@
           gens.map((g, idx) => `<option value="${idx}" data-ymin="${g.year_min}" data-ymax="${g.year_max}" data-short-name="${escapeHtml(g.short_name || '')}">${escapeHtml(g.label)}</option>`).join('') +
           '<option value="__custom_years__">🔧 Personalizar anos manualmente (item 5 abaixo)</option>';
 
-        if (preferredGenIdx !== null && gens[preferredGenIdx]) {
+        if (baseYr) {
+          const yNum = Number(baseYr);
+          const matchIdx = gens.findIndex(g => Number(g.year_min) <= yNum && yNum <= Number(g.year_max));
+          genSel.value = matchIdx >= 0 ? String(matchIdx) : '0';
+        } else if (preferredGenIdx !== null && gens[preferredGenIdx]) {
           genSel.value = String(preferredGenIdx);
         } else if (gens.length === 1) {
           genSel.value = '0';
@@ -2432,6 +2655,11 @@
         }
       }
       onTaxonomyGenChange();
+      if (baseYr) {
+        document.getElementById('wlYearMin').value = String(baseYr);
+        document.getElementById('wlYearMax').value = String(baseYr);
+        syncAutoWatchlistTitle();
+      }
     }
 
     function onTaxonomyGenChange() {
@@ -2795,13 +3023,21 @@
 
       const delBtn = document.getElementById('btnDeleteWatchlist');
       if (createNew) {
-        document.getElementById('wlModalTitle').textContent = 'Nova Pesquisa por Marca, Modelo & Geração';
+        document.getElementById('wlModalTitle').textContent = 'Nova Pesquisa por Ano, Marca & Modelo';
         delBtn.classList.add('hidden');
         document.getElementById('wlName').value = '';
         document.getElementById('wlClientName').value = '';
         document.getElementById('wlKeywords').value = '';
         document.getElementById('wlYearMin').value = '1965';
         document.getElementById('wlYearMax').value = '1969';
+        const mYrEl = document.getElementById('wlBaseYearSelect');
+        if (prefill && prefill.year) {
+          if (mYrEl) mYrEl.value = String(prefill.year);
+          modalYearFilteredMakes = filterMakesByYearLocal(taxonomyMakes, prefill.year);
+        } else {
+          if (mYrEl) mYrEl.value = '';
+          modalYearFilteredMakes = taxonomyMakes;
+        }
         if (prefill && prefill.make) {
           populateMakeDropdown(prefill.make);
           onTaxonomyMakeChange(prefill.model || '');
@@ -2840,6 +3076,13 @@
         if (!wl) return;
         document.getElementById('wlModalTitle').textContent = `Editar Pesquisa #${wl.id}`;
         delBtn.classList.remove('hidden');
+        const mYrEdit = document.getElementById('wlBaseYearSelect');
+        if (mYrEdit) {
+          mYrEdit.value = (wl.year_min && wl.year_min === wl.year_max) ? String(wl.year_min) : '';
+        }
+        modalYearFilteredMakes = (wl.year_min && wl.year_min === wl.year_max)
+          ? filterMakesByYearLocal(taxonomyMakes, wl.year_min)
+          : taxonomyMakes;
         document.getElementById('wlName').value = wl.name || '';
         document.getElementById('wlClientName').value = wl.client_name || '';
         document.getElementById('wlKeywords').value = wl.related_keywords || '';
@@ -2975,7 +3218,7 @@
         notify_only_new_interesting: document.getElementById('wlNotifyOnlyInteresting').checked ? 1 : 0,
         min_alert_score: parseInt(document.getElementById('wlMinAlertScore').value, 10) || 55,
         sources: ALL_18_SOURCES,
-        auto_notify_email: 1,
+        auto_notify_email: 0,
         auto_notify_whatsapp: 0,
         is_active: 1
       };

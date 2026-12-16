@@ -12,7 +12,7 @@ from urllib.parse import unquote
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from pydantic import BaseModel, Field, model_validator
 
 from app.database import (
@@ -30,10 +30,16 @@ from app.database import (
     upsert_listing,
     utc_now_iso,
 )
-from app.geo import CITY_COORDS, DEERFIELD_BEACH_LAT, DEERFIELD_BEACH_LON
+from app.geo import DEERFIELD_BEACH_LAT, DEERFIELD_BEACH_LON, resolve_reference_coords
 from app.notifications import calculate_import_breakdown, dispatch_watchlist_notifications
-from app.scrapers import ALL_DEFAULT_SOURCES, run_watchlist_scan, score_and_classify_listing
-from app.taxonomy import AUCTION_PORTAL_IDS
+from app.pdf_export import generate_listings_csv, generate_listings_pdf
+from app.scrapers import (
+    ALL_DEFAULT_SOURCES,
+    _normalize_url,
+    run_watchlist_scan,
+    score_and_classify_listing,
+)
+from app.taxonomy import AUCTION_PORTAL_IDS, filter_taxonomy_by_year, get_available_years
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 _scan_lock = asyncio.Lock()
@@ -52,13 +58,12 @@ def refresh_existing_scores() -> None:
                 if not wl:
                     continue
                 scored = score_and_classify_listing(item, wl)
-                y_max = int(wl.get("year_max") or 1960)
-                max_classic_year = max(1972, y_max + 5)
+                y_min = int(wl.get("year_min") or 1900)
+                y_max = int(wl.get("year_max") or 2026)
                 yr = scored.get("year")
                 tier = scored.get("match_tier")
 
-                # Remove generic sedans/convertibles that aren't the target model/variant, and remove modern 1980s-2020s cars
-                if tier not in ("exact_target", "coachbuilt") or (yr is not None and int(yr) > max_classic_year):
+                if tier not in ("exact_target", "coachbuilt", "year_make_budget") or (yr is not None and not (y_min <= int(yr) <= y_max)):
                     conn.execute("DELETE FROM listings WHERE id = ?", (item["id"],))
                     continue
 
@@ -107,17 +112,16 @@ def execute_scan_sync(watchlist_id: int, triggered_by_partner_id: Optional[int] 
         scan_res = run_watchlist_scan(watchlist)
         items = scan_res["items"]
         source_stats = scan_res["source_stats"]
+        source_diagnostics = scan_res.get("source_diagnostics", {})
 
         new_count = 0
         interesting_new_count = 0
         price_changes = 0
-        alertworthy_items: list[dict[str, Any]] = []
         min_alert_score = int(watchlist.get("min_alert_score") or 55)
-        only_interesting = bool(watchlist.get("notify_only_new_interesting", 1))
 
         with conn:
             for item in items:
-                is_new, price_changed, old_price = upsert_listing(conn, item)
+                is_new, price_changed, _ = upsert_listing(conn, item)
                 if is_new:
                     new_count += 1
                     is_interesting = (
@@ -126,16 +130,8 @@ def execute_scan_sync(watchlist_id: int, triggered_by_partner_id: Optional[int] 
                     )
                     if is_interesting:
                         interesting_new_count += 1
-                    if is_interesting or not only_interesting:
-                        item_copy = dict(item)
-                        item_copy["_event"] = "new"
-                        alertworthy_items.append(item_copy)
                 elif price_changed:
                     price_changes += 1
-                    item_copy = dict(item)
-                    item_copy["_event"] = "price_drop" if (old_price and item.get("price_usd") and item["price_usd"] < old_price) else "price_change"
-                    item_copy["_old_price_usd"] = old_price
-                    alertworthy_items.append(item_copy)
 
             finished_at = utc_now_iso()
             conn.execute(
@@ -143,15 +139,8 @@ def execute_scan_sync(watchlist_id: int, triggered_by_partner_id: Optional[int] 
                 (finished_at, watchlist_id),
             )
 
-        # Sort alertworthy items by score descending and dispatch notifications if any
-        alertworthy_items.sort(key=lambda x: int(x.get("match_score") or 0), reverse=True)
-        notif_result = {"sent": 0, "results": []}
-        if alertworthy_items and (watchlist.get("auto_notify_whatsapp", 1) or watchlist.get("auto_notify_email", 1)):
-            notif_result = dispatch_watchlist_notifications(
-                watchlist_id=watchlist_id,
-                listings=alertworthy_items,
-                is_test=False,
-            )
+        # Auto-email disabled: user evaluates vehicles directly in UI and exports PDF/CSV on demand.
+        notif_result = {"sent": 0, "disabled": True, "results": []}
 
         with conn:
             conn.execute(
@@ -173,7 +162,7 @@ def execute_scan_sync(watchlist_id: int, triggered_by_partner_id: Optional[int] 
                     new_count,
                     interesting_new_count,
                     price_changes,
-                    int(notif_result.get("sent") or 0),
+                    0,
                     json.dumps(source_stats),
                     log_id,
                 ),
@@ -189,6 +178,7 @@ def execute_scan_sync(watchlist_id: int, triggered_by_partner_id: Optional[int] 
             "price_changes": price_changes,
             "notifications": notif_result,
             "source_stats": source_stats,
+            "source_diagnostics": source_diagnostics,
             "finished_at": finished_at,
         }
     except Exception as exc:
@@ -419,7 +409,7 @@ class WatchlistUpdateModel(BaseModel):
     fixed_hours: str = Field(default="08:00,14:00,20:00", max_length=120)
     notify_only_new_interesting: int = Field(default=1, ge=0, le=1)
     min_alert_score: int = Field(default=55, ge=0, le=100)
-    auto_notify_email: int = Field(default=1, ge=0, le=1)
+    auto_notify_email: int = Field(default=0, ge=0, le=1)
     auto_notify_whatsapp: int = Field(default=0, ge=0, le=1)
 
     @model_validator(mode="after")
@@ -1001,25 +991,183 @@ def get_dashboard(
         conn.close()
 
 
+@app.get("/api/taxonomy/years")
+def get_taxonomy_years(current_user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+    """Return sorted descending list of production years available in the standardized vehicle catalog."""
+    makes = get_taxonomy_tree()
+    years = get_available_years(makes)
+    return {
+        "years": years,
+        "min_year": min(years) if years else 1909,
+        "max_year": max(years) if years else 2024,
+    }
+
+
 @app.get("/api/taxonomy")
-def get_taxonomy(current_user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
-    """Return all canonical makes, nested models, common variants, and portal slugs."""
-    return {"makes": get_taxonomy_tree()}
+def get_taxonomy(
+    year: Optional[int] = Query(default=None, ge=1900, le=2026),
+    year_min: Optional[int] = Query(default=None, ge=1900, le=2026),
+    year_max: Optional[int] = Query(default=None, ge=1900, le=2026),
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Return canonical makes & models filtered dynamically by exact year or [year_min, year_max] slice."""
+    makes = get_taxonomy_tree()
+    filtered = filter_taxonomy_by_year(makes, year=year, year_min=year_min, year_max=year_max)
+    return {"makes": filtered}
 
 
 @app.get("/api/taxonomy/models")
 def get_taxonomy_models(
     make: str = Query(...),
+    year: Optional[int] = Query(default=None, ge=1900, le=2026),
+    year_min: Optional[int] = Query(default=None, ge=1900, le=2026),
+    year_max: Optional[int] = Query(default=None, ge=1900, le=2026),
     current_user: dict[str, Any] = Depends(get_current_user),
 ) -> dict[str, Any]:
-    """Return models for a specific make (by slug or name)."""
-    return {"make": make, "models": get_models_for_make(make)}
+    """Return models for a specific make, filtered dynamically by year or year range."""
+    models = get_models_for_make(make, year=year, year_min=year_min, year_max=year_max)
+    return {"make": make, "year": year, "models": models}
 
 
 @app.get("/api/taxonomy/portals")
 def get_taxonomy_portals(current_user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
     """Return reverse-engineered portal filter rules, hierarchy, and parameter specs."""
     return {"portals": get_portal_rules()}
+
+
+def _query_filtered_listings(
+    conn: Any,
+    watchlist_id: Optional[int] = None,
+    source: str = "all",
+    tier: str = "all",
+    price_filter: str = "all",
+    min_price: Optional[int] = None,
+    max_price: Optional[int] = None,
+    max_distance: Optional[float] = None,
+    only_favorites: bool = False,
+    only_new: bool = False,
+    only_interesting_new: bool = False,
+    include_dismissed: bool = False,
+    search: str = "",
+    sort_by: str = "score",
+) -> tuple[Optional[dict[str, Any]], list[dict[str, Any]]]:
+    settings = get_system_settings(conn)
+    if watchlist_id is None:
+        return None, []
+
+    wl_row = conn.execute("SELECT * FROM watchlists WHERE id = ?", (watchlist_id,)).fetchone()
+    wl_dict = dict(wl_row) if wl_row else None
+    min_alert_score = 55
+
+    clauses = ["l.watchlist_id = ?"]
+    params: list[Any] = [watchlist_id]
+    if wl_dict:
+        if wl_dict.get("min_alert_score"):
+            min_alert_score = int(wl_dict["min_alert_score"])
+        wl_ymin = int(wl_dict.get("year_min") or 1900)
+        wl_ymax = int(wl_dict.get("year_max") or 2026)
+        clauses.append("(l.year IS NOT NULL AND l.year >= ? AND l.year <= ?)")
+        params.extend([wl_ymin, wl_ymax])
+
+    if not include_dismissed:
+        clauses.append("l.is_dismissed = 0")
+
+    if source and source != "all":
+        if source.lower() == "auctions":
+            placeholders = ",".join("?" for _ in AUCTION_PORTAL_IDS)
+            clauses.append(f"l.source IN ({placeholders})")
+            params.extend(AUCTION_PORTAL_IDS)
+        else:
+            clauses.append("l.source = ?")
+            params.append(source.lower())
+
+    if tier == "exact_target":
+        clauses.append("l.match_tier = 'exact_target'")
+    elif tier == "coachbuilt":
+        clauses.append("l.match_tier IN ('exact_target', 'coachbuilt')")
+    elif tier == "year_make_budget":
+        clauses.append("l.match_tier = 'year_make_budget'")
+    elif tier == "priority":
+        clauses.append("l.match_tier IN ('exact_target', 'coachbuilt', 'year_make_budget')")
+    elif tier == "year_make_other":
+        clauses.append("l.match_tier = 'year_make_other'")
+
+    # Slider de preço ($1 até $1.000.000 USD) + compatibilidade com filtros rápidos
+    is_custom_price_range = (min_price is not None and min_price > 1) or (max_price is not None and max_price < 1_000_000)
+    if is_custom_price_range:
+        eff_min = min_price if min_price is not None else 1
+        eff_max = max_price if max_price is not None else 1_000_000
+        if eff_min > eff_max:
+            eff_min, eff_max = eff_max, eff_min
+        clauses.append("(l.price_usd IS NOT NULL AND l.price_usd >= ? AND l.price_usd <= ?)")
+        params.extend([eff_min, eff_max])
+    elif min_price is not None or max_price is not None:
+        clauses.append("(l.price_usd IS NULL OR (l.price_usd >= 1 AND l.price_usd <= 1000000))")
+    elif price_filter == "in_budget":
+        clauses.append("l.price_status = 'in_budget'")
+    elif price_filter == "near_budget":
+        clauses.append("l.price_status IN ('in_budget', 'near_budget')")
+    elif price_filter == "under_45k":
+        clauses.append("(l.price_usd IS NOT NULL AND l.price_usd <= 45000)")
+
+    # Nationwide when max_distance is None (includes all 50 states & auction lots without mileage coord)
+    if max_distance is not None and max_distance > 0:
+        clauses.append("(l.distance_miles IS NOT NULL AND l.distance_miles <= ?)")
+        params.append(max_distance)
+
+    if only_favorites:
+        clauses.append("l.is_favorite = 1")
+
+    if only_new:
+        clauses.append("l.is_new = 1")
+
+    if only_interesting_new:
+        clauses.append("l.is_new = 1 AND (l.match_score >= ? OR l.match_tier IN ('exact_target', 'coachbuilt', 'year_make_budget'))")
+        params.append(min_alert_score)
+
+    if search.strip():
+        q = f"%{search.strip()}%"
+        clauses.append("(l.title LIKE ? OR l.location LIKE ? OR l.description LIKE ? OR l.subtitle LIKE ?)")
+        params.extend([q, q, q, q])
+
+    order_map = {
+        "score": "l.match_score DESC, COALESCE(l.distance_miles, 9999) ASC, COALESCE(l.price_usd, 999999) ASC",
+        "distance_asc": "COALESCE(l.distance_miles, 9999) ASC, l.match_score DESC",
+        "price_asc": "COALESCE(l.price_usd, 999999) ASC, l.match_score DESC",
+        "price_desc": "COALESCE(l.price_usd, 0) DESC, l.match_score DESC",
+        "newest": "l.first_seen_at DESC, l.match_score DESC",
+    }
+    order_sql = order_map.get(sort_by, order_map["score"])
+
+    where_sql = " AND ".join(clauses)
+    rows = conn.execute(
+        f"SELECT l.* FROM listings l WHERE {where_sql} ORDER BY {order_sql}",
+        tuple(params),
+    ).fetchall()
+
+    ph_rows = conn.execute("SELECT * FROM price_history ORDER BY recorded_at DESC").fetchall()
+    ph_by_listing: dict[str, list[dict[str, Any]]] = {}
+    for ph in ph_rows:
+        ph_by_listing.setdefault(ph["listing_id"], []).append(dict(ph))
+
+    items: list[dict[str, Any]] = []
+    seen_urls: set[str] = set()
+    for r in rows:
+        d = dict(r)
+        norm_u = _normalize_url(d.get("url") or "")
+        if norm_u and norm_u in seen_urls:
+            continue
+        if norm_u:
+            seen_urls.add(norm_u)
+        try:
+            d["match_reasons"] = json.loads(d.get("match_reasons") or "[]")
+        except Exception:
+            d["match_reasons"] = []
+        d["price_history"] = ph_by_listing.get(d["id"], [])
+        d["import_estimate"] = calculate_import_breakdown(d.get("price_usd"), d.get("distance_miles"), settings)
+        items.append(d)
+
+    return wl_dict, items
 
 
 @app.get("/api/listings")
@@ -1041,117 +1189,113 @@ def get_listings(
 ) -> dict[str, Any]:
     conn = get_conn()
     try:
-        settings = get_system_settings(conn)
-        clauses = ["1=1"]
-        params: list[Any] = []
-
-        min_alert_score = 55
-        if watchlist_id is None:
-            return {"count": 0, "items": []}
-        clauses.append("l.watchlist_id = ?")
-        params.append(watchlist_id)
-        wl_row = conn.execute("SELECT min_alert_score, year_min, year_max FROM watchlists WHERE id = ?", (watchlist_id,)).fetchone()
-        if wl_row:
-            if wl_row["min_alert_score"]:
-                min_alert_score = int(wl_row["min_alert_score"])
-            wl_ymin = int(wl_row["year_min"] or 1900)
-            wl_ymax = int(wl_row["year_max"] or 2026)
-            clauses.append("(l.year IS NOT NULL AND l.year >= ? AND l.year <= ?)")
-            params.extend([wl_ymin, wl_ymax])
-
-        if not include_dismissed:
-            clauses.append("l.is_dismissed = 0")
-
-        if source and source != "all":
-            if source.lower() == "auctions":
-                placeholders = ",".join("?" for _ in AUCTION_PORTAL_IDS)
-                clauses.append(f"l.source IN ({placeholders})")
-                params.extend(AUCTION_PORTAL_IDS)
-            else:
-                clauses.append("l.source = ?")
-                params.append(source.lower())
-
-        if tier == "exact_target":
-            clauses.append("l.match_tier = 'exact_target'")
-        elif tier == "coachbuilt":
-            clauses.append("l.match_tier IN ('exact_target', 'coachbuilt')")
-        elif tier == "year_make_budget":
-            clauses.append("l.match_tier = 'year_make_budget'")
-        elif tier == "priority":
-            clauses.append("l.match_tier IN ('exact_target', 'coachbuilt', 'year_make_budget')")
-        elif tier == "year_make_other":
-            clauses.append("l.match_tier = 'year_make_other'")
-
-        # Slider de preço ($1 até $1.000.000 USD) + compatibilidade com filtros rápidos
-        is_custom_price_range = (min_price is not None and min_price > 1) or (max_price is not None and max_price < 1_000_000)
-        if is_custom_price_range:
-            eff_min = min_price if min_price is not None else 1
-            eff_max = max_price if max_price is not None else 1_000_000
-            if eff_min > eff_max:
-                eff_min, eff_max = eff_max, eff_min
-            clauses.append("(l.price_usd IS NOT NULL AND l.price_usd >= ? AND l.price_usd <= ?)")
-            params.extend([eff_min, eff_max])
-        elif min_price is not None or max_price is not None:
-            # Slider na amplitude máxima ($1 – $1.000.000): inclui também lotes de leilão "Sob consulta"
-            clauses.append("(l.price_usd IS NULL OR (l.price_usd >= 1 AND l.price_usd <= 1000000))")
-        elif price_filter == "in_budget":
-            clauses.append("l.price_status = 'in_budget'")
-        elif price_filter == "near_budget":
-            clauses.append("l.price_status IN ('in_budget', 'near_budget')")
-        elif price_filter == "under_45k":
-            clauses.append("(l.price_usd IS NOT NULL AND l.price_usd <= 45000)")
-
-        if max_distance is not None and max_distance > 0:
-            clauses.append("(l.distance_miles IS NOT NULL AND l.distance_miles <= ?)")
-            params.append(max_distance)
-
-        if only_favorites:
-            clauses.append("l.is_favorite = 1")
-
-        if only_new:
-            clauses.append("l.is_new = 1")
-
-        if only_interesting_new:
-            clauses.append("l.is_new = 1 AND (l.match_score >= ? OR l.match_tier IN ('exact_target', 'coachbuilt', 'year_make_budget'))")
-            params.append(min_alert_score)
-
-        if search.strip():
-            q = f"%{search.strip()}%"
-            clauses.append("(l.title LIKE ? OR l.location LIKE ? OR l.description LIKE ? OR l.subtitle LIKE ?)")
-            params.extend([q, q, q, q])
-
-        order_map = {
-            "score": "l.match_score DESC, COALESCE(l.distance_miles, 9999) ASC, COALESCE(l.price_usd, 999999) ASC",
-            "distance_asc": "COALESCE(l.distance_miles, 9999) ASC, l.match_score DESC",
-            "price_asc": "COALESCE(l.price_usd, 999999) ASC, l.match_score DESC",
-            "price_desc": "COALESCE(l.price_usd, 0) DESC, l.match_score DESC",
-            "newest": "l.first_seen_at DESC, l.match_score DESC",
-        }
-        order_sql = order_map.get(sort_by, order_map["score"])
-
-        where_sql = " AND ".join(clauses)
-        rows = conn.execute(
-            f"SELECT l.* FROM listings l WHERE {where_sql} ORDER BY {order_sql}",
-            tuple(params),
-        ).fetchall()
-
-        ph_rows = conn.execute("SELECT * FROM price_history ORDER BY recorded_at DESC").fetchall()
-        ph_by_listing: dict[str, list[dict[str, Any]]] = {}
-        for ph in ph_rows:
-            ph_by_listing.setdefault(ph["listing_id"], []).append(dict(ph))
-
-        items = []
-        for r in rows:
-            d = dict(r)
-            try:
-                d["match_reasons"] = json.loads(d.get("match_reasons") or "[]")
-            except Exception:
-                d["match_reasons"] = []
-            d["price_history"] = ph_by_listing.get(d["id"], [])
-            d["import_estimate"] = calculate_import_breakdown(d.get("price_usd"), d.get("distance_miles"), settings)
-            items.append(d)
-
+        _, items = _query_filtered_listings(
+            conn,
+            watchlist_id=watchlist_id,
+            source=source,
+            tier=tier,
+            price_filter=price_filter,
+            min_price=min_price,
+            max_price=max_price,
+            max_distance=max_distance,
+            only_favorites=only_favorites,
+            only_new=only_new,
+            only_interesting_new=only_interesting_new,
+            include_dismissed=include_dismissed,
+            search=search,
+            sort_by=sort_by,
+        )
         return {"count": len(items), "items": items}
+    finally:
+        conn.close()
+
+
+@app.get("/api/listings/export/pdf")
+def export_listings_pdf(
+    watchlist_id: int = Query(...),
+    source: str = "all",
+    tier: str = "all",
+    min_price: Optional[int] = Query(default=None, ge=1, le=1_000_000),
+    max_price: Optional[int] = Query(default=None, ge=1, le=1_000_000),
+    max_distance: Optional[float] = None,
+    only_favorites: bool = False,
+    search: str = "",
+    sort_by: str = "score",
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> Response:
+    conn = get_conn()
+    try:
+        wl, items = _query_filtered_listings(
+            conn,
+            watchlist_id=watchlist_id,
+            source=source,
+            tier=tier,
+            min_price=min_price,
+            max_price=max_price,
+            max_distance=max_distance,
+            only_favorites=only_favorites,
+            search=search,
+            sort_by=sort_by,
+        )
+        if not wl:
+            raise HTTPException(status_code=404, detail="Pesquisa não encontrada.")
+
+        filter_bits = [f"Fonte: {source}"]
+        if min_price or max_price:
+            filter_bits.append(f"Preco: ${min_price or 1:,}-${max_price or 1000000:,}")
+        filter_bits.append(f"Distancia: {'<= ' + str(int(max_distance)) + ' mi' if max_distance else 'Nationwide EUA'}")
+        if only_favorites:
+            filter_bits.append("Somente Favoritos")
+        if search.strip():
+            filter_bits.append(f"Busca: {search.strip()}")
+
+        pdf_bytes = generate_listings_pdf(wl, items, filters_summary=" | ".join(filter_bits))
+        filename = f"classic-car-hunter-wl{watchlist_id}.pdf"
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    finally:
+        conn.close()
+
+
+@app.get("/api/listings/export/csv")
+def export_listings_csv(
+    watchlist_id: int = Query(...),
+    source: str = "all",
+    tier: str = "all",
+    min_price: Optional[int] = Query(default=None, ge=1, le=1_000_000),
+    max_price: Optional[int] = Query(default=None, ge=1, le=1_000_000),
+    max_distance: Optional[float] = None,
+    only_favorites: bool = False,
+    search: str = "",
+    sort_by: str = "score",
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> Response:
+    conn = get_conn()
+    try:
+        wl, items = _query_filtered_listings(
+            conn,
+            watchlist_id=watchlist_id,
+            source=source,
+            tier=tier,
+            min_price=min_price,
+            max_price=max_price,
+            max_distance=max_distance,
+            only_favorites=only_favorites,
+            search=search,
+            sort_by=sort_by,
+        )
+        if not wl:
+            raise HTTPException(status_code=404, detail="Pesquisa não encontrada.")
+        csv_bytes = generate_listings_csv(items)
+        filename = f"classic-car-hunter-wl{watchlist_id}.csv"
+        return Response(
+            content=csv_bytes,
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
     finally:
         conn.close()
 
@@ -1178,9 +1322,12 @@ def create_watchlist(
 
     conn = get_conn()
     try:
-        lat, lon = CITY_COORDS.get(
-            (payload.target_city.lower().strip(), payload.target_state.upper().strip()),
-            (DEERFIELD_BEACH_LAT, DEERFIELD_BEACH_LON),
+        lat, lon = resolve_reference_coords(
+            city=payload.target_city,
+            state=payload.target_state,
+            zip_code=payload.target_zip,
+            fallback_lat=DEERFIELD_BEACH_LAT,
+            fallback_lon=DEERFIELD_BEACH_LON,
         )
         interval_min = max(30, int(1440 / max(1, payload.runs_per_day)))
         with conn:
@@ -1244,9 +1391,12 @@ def update_watchlist(
 ) -> dict[str, Any]:
     conn = get_conn()
     try:
-        lat, lon = CITY_COORDS.get(
-            (payload.target_city.lower().strip(), payload.target_state.upper().strip()),
-            (DEERFIELD_BEACH_LAT, DEERFIELD_BEACH_LON),
+        lat, lon = resolve_reference_coords(
+            city=payload.target_city,
+            state=payload.target_state,
+            zip_code=payload.target_zip,
+            fallback_lat=DEERFIELD_BEACH_LAT,
+            fallback_lon=DEERFIELD_BEACH_LON,
         )
         interval_min = max(30, int(1440 / max(1, payload.runs_per_day)))
         with conn:

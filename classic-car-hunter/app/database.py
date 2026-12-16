@@ -9,7 +9,7 @@ import sqlite3
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from app.taxonomy import ALL_PORTAL_IDS, CANONICAL_MAKES, PORTAL_RULES, resolve_portal_slugs
+from app.taxonomy import ALL_PORTAL_IDS, CANONICAL_MAKES, PORTAL_RULES, filter_models_by_year, resolve_portal_slugs
 
 DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hunter.db")
 
@@ -154,8 +154,8 @@ def init_db() -> None:
                 fixed_hours TEXT NOT NULL DEFAULT '08:00,14:00,20:00',
                 notify_only_new_interesting INTEGER NOT NULL DEFAULT 1,
                 min_alert_score INTEGER NOT NULL DEFAULT 55,
-                auto_notify_email INTEGER NOT NULL DEFAULT 1,
-                auto_notify_whatsapp INTEGER NOT NULL DEFAULT 1
+                auto_notify_email INTEGER NOT NULL DEFAULT 0,
+                auto_notify_whatsapp INTEGER NOT NULL DEFAULT 0
             );
 
             CREATE TABLE IF NOT EXISTS listings (
@@ -285,8 +285,8 @@ def init_db() -> None:
         _ensure_column(conn, "watchlists", "fixed_hours", "TEXT NOT NULL DEFAULT '08:00,14:00,20:00'")
         _ensure_column(conn, "watchlists", "notify_only_new_interesting", "INTEGER NOT NULL DEFAULT 1")
         _ensure_column(conn, "watchlists", "min_alert_score", "INTEGER NOT NULL DEFAULT 55")
-        _ensure_column(conn, "watchlists", "auto_notify_email", "INTEGER NOT NULL DEFAULT 1")
-        _ensure_column(conn, "watchlists", "auto_notify_whatsapp", "INTEGER NOT NULL DEFAULT 1")
+        _ensure_column(conn, "watchlists", "auto_notify_email", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(conn, "watchlists", "auto_notify_whatsapp", "INTEGER NOT NULL DEFAULT 0")
 
         _ensure_column(conn, "scan_logs", "triggered_by_partner_id", "INTEGER")
         _ensure_column(conn, "scan_logs", "interesting_new_listings", "INTEGER NOT NULL DEFAULT 0")
@@ -753,8 +753,14 @@ def get_taxonomy_tree(conn: Optional[sqlite3.Connection] = None) -> list[dict[st
             conn.close()
 
 
-def get_models_for_make(make_slug_or_id: str | int, conn: Optional[sqlite3.Connection] = None) -> list[dict[str, Any]]:
-    """Return list of models for a specific make (by make ID or make slug)."""
+def get_models_for_make(
+    make_slug_or_id: str | int,
+    conn: Optional[sqlite3.Connection] = None,
+    year: Optional[int] = None,
+    year_min: Optional[int] = None,
+    year_max: Optional[int] = None,
+) -> list[dict[str, Any]]:
+    """Return list of models for a specific make (optionally filtered by year or year range)."""
     close_after = False
     if conn is None:
         conn = get_conn()
@@ -785,7 +791,7 @@ def get_models_for_make(make_slug_or_id: str | int, conn: Optional[sqlite3.Conne
             except Exception:
                 d["portal_slugs"] = {}
             result.append(d)
-        return result
+        return filter_models_by_year(result, year=year, year_min=year_min, year_max=year_max)
     finally:
         if close_after:
             conn.close()
