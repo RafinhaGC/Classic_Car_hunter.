@@ -39,7 +39,13 @@ from app.scrapers import (
     run_watchlist_scan,
     score_and_classify_listing,
 )
-from app.taxonomy import AUCTION_PORTAL_IDS, filter_taxonomy_by_year, get_available_years
+from app.taxonomy import (
+    AUCTION_PORTAL_IDS,
+    MIN_IMPORT_AGE_YEARS,
+    filter_taxonomy_by_year,
+    get_available_years,
+    get_max_importable_year,
+)
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 _scan_lock = asyncio.Lock()
@@ -421,10 +427,15 @@ class WatchlistUpdateModel(BaseModel):
         if not clean_model:
             raise ValueError("O modelo específico do veículo (Model) é obrigatório para iniciar a busca.")
 
+        max_import_year = get_max_importable_year()
         if self.year_min < 1900 or self.year_min > 2026:
-            raise ValueError(f"Ano inicial ({self.year_min}) inválido. Deve estar entre 1900 e 2026.")
+            raise ValueError(f"Ano inicial ({self.year_min}) inválido. Deve estar entre 1900 e {max_import_year}.")
         if self.year_max < 1900 or self.year_max > 2026:
-            raise ValueError(f"Ano final ({self.year_max}) inválido. Deve estar entre 1900 e 2026.")
+            raise ValueError(f"Ano final ({self.year_max}) inválido. Deve estar entre 1900 e {max_import_year}.")
+        if self.year_min > max_import_year or self.year_max > max_import_year:
+            raise ValueError(
+                f"Veículo inelegível para importação ao Brasil: apenas veículos com no mínimo {MIN_IMPORT_AGE_YEARS} anos de fabricação (ano máximo {max_import_year}) podem ser importados."
+            )
         if self.year_min > self.year_max:
             raise ValueError(
                 f"Inconsistência cronológica: Ano inicial ({self.year_min}) não pode ser maior que o ano final ({self.year_max})."
@@ -993,13 +1004,16 @@ def get_dashboard(
 
 @app.get("/api/taxonomy/years")
 def get_taxonomy_years(current_user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
-    """Return sorted descending list of production years available in the standardized vehicle catalog."""
+    """Return sorted descending list of production years eligible for Brazil classic import (>= 30 years)."""
     makes = get_taxonomy_tree()
-    years = get_available_years(makes)
+    max_imp = get_max_importable_year()
+    years = get_available_years(makes, max_year=max_imp)
     return {
         "years": years,
         "min_year": min(years) if years else 1909,
-        "max_year": max(years) if years else 2024,
+        "max_year": max(years) if years else max_imp,
+        "max_importable_year": max_imp,
+        "min_import_age_years": MIN_IMPORT_AGE_YEARS,
     }
 
 

@@ -152,8 +152,16 @@
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
       cursor: grab;
     }
+    @keyframes scanSlide {
+      0% { transform: translateX(-100%); width: 35%; }
+      50% { transform: translateX(95%); width: 45%; }
+      100% { transform: translateX(280%); width: 35%; }
+    }
+    .scan-bar-indeterminate {
+      animation: scanSlide 1.5s ease-in-out infinite;
+    }
     @media print {
-      header, nav, #loginOverlay, .modal-shell, #toast { display: none !important; }
+      header, nav, #scanProgressBanner, #loginOverlay, .modal-shell, #toast { display: none !important; }
       body { background: #ffffff !important; color: #111827 !important; padding: 0 !important; }
       article, tr { break-inside: avoid; background: #ffffff !important; color: #111827 !important; border-color: #cbd5e1 !important; }
     }
@@ -351,6 +359,50 @@
   <!-- CONTEÚDO PRINCIPAL                                                -->
   <!-- ================================================================= -->
   <main class="max-w-7xl w-full mx-auto px-3 sm:px-4 lg:px-8 py-4 sm:py-6 flex-1 space-y-4 sm:space-y-6">
+
+    <!-- BANNER DE PROGRESSO AO VIVO DA VARREDURA NOS 18 PORTAIS -->
+    <section id="scanProgressBanner" class="hidden bg-gradient-to-r from-amber-500/20 via-blue-950/90 to-slate-900 border-2 border-amber-400 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="scanBannerSpinner" class="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-400/60 flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6 text-amber-300 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="scanBannerLiveBadge" class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 animate-pulse">
+                <span class="w-1.5 h-1.5 rounded-full bg-slate-950"></span> BUSCA AO VIVO
+              </span>
+              <h2 id="scanBannerTitle" class="text-sm sm:text-base font-extrabold text-white">Buscando veículo nos 18 Portais e Leilões dos EUA...</h2>
+            </div>
+            <p id="scanBannerSubtitle" class="text-xs text-amber-200/90 font-medium mt-0.5 truncate">Consultando portais de venda e casas de leilão Nationwide...</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="scanBannerTimer" class="font-mono text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-950/80 border border-amber-400/40 text-amber-300">00:00</span>
+          <button id="btnCloseScanBanner" type="button" onclick="closeScanBanner()" class="hidden px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold" style="min-height:0">Fechar ✕</button>
+        </div>
+      </div>
+
+      <div id="scanBannerProgressWrap" class="w-full h-2.5 rounded-full bg-slate-950/90 border border-slate-700/80 overflow-hidden relative">
+        <div id="scanBannerProgressBar" class="h-full rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-sky-400 scan-bar-indeterminate"></div>
+      </div>
+
+      <div id="scanBannerPortals" class="flex flex-wrap items-center gap-1.5 text-[10px]">
+        <span class="px-2 py-0.5 rounded bg-slate-950/80 border border-slate-700 text-slate-300">eBay Motors</span>
+        <span class="px-2 py-0.5 rounded bg-slate-950/80 border border-slate-700 text-slate-300">ClassicCars</span>
+        <span class="px-2 py-0.5 rounded bg-slate-950/80 border border-slate-700 text-slate-300">AutoTrader</span>
+        <span class="px-2 py-0.5 rounded bg-slate-950/80 border border-slate-700 text-slate-300">Hemmings</span>
+        <span class="px-2 py-0.5 rounded bg-slate-950/80 border border-amber-500/40 text-amber-200">🔨 Bring a Trailer</span>
+        <span class="px-2 py-0.5 rounded bg-slate-950/80 border border-amber-500/40 text-amber-200">🔨 Mecum</span>
+        <span class="px-2 py-0.5 rounded bg-slate-950/80 border border-amber-500/40 text-amber-200">🔨 Barrett-Jackson</span>
+        <span class="px-2 py-0.5 rounded bg-slate-950/80 border border-amber-500/40 text-amber-200">🔨 RM Sotheby's</span>
+        <span class="px-2 py-0.5 rounded bg-slate-950/80 border border-amber-500/40 text-amber-200">🔨 Cars &amp; Bids</span>
+        <span class="px-2 py-0.5 rounded bg-slate-950/80 border border-amber-500/40 text-amber-200">+9 portais &amp; leilões EUA</span>
+      </div>
+    </section>
 
     <!-- KPI CARDS -->
     <section class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
@@ -579,9 +631,9 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <!-- SELETOR ENCADEADO 0: ANO BASE (OPCIONAL P/ FILTRAR MARCAS DO ANO) -->
             <div class="sm:col-span-2">
-              <div class="flex items-center justify-between mb-1">
-                <label for="wlBaseYearSelect" class="block text-amber-300 font-extrabold">1. Ano Desejado (Opcional — filtra Marcas & Modelos daquele ano) ▾</label>
-                <span class="text-[10px] text-slate-400 font-mono">Encadeado: Ano → Marca → Modelo</span>
+              <div class="flex items-center justify-between mb-1 gap-2 flex-wrap">
+                <label for="wlBaseYearSelect" class="block text-amber-300 font-extrabold">1. Ano Desejado (Opcional — somente ≥ 30 anos) ▾</label>
+                <span id="wlImportAgeBadge" class="text-[10px] font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-full">🇧🇷 Regra Brasil: ≥ 30 anos (até 1996)</span>
               </div>
               <select id="wlBaseYearSelect" onchange="onModalBaseYearChange()"
                 class="w-full bg-slate-900 border border-amber-500/50 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-semibold focus:border-amber-400 cursor-pointer">
@@ -1123,6 +1175,11 @@
     let currentListings = [];
     let activeCalcListing = null;
     let searchTimer = null;
+    let maxImportableYear = new Date().getFullYear() - 30;
+    let isScanningActive = false;
+    let scanTimerInterval = null;
+    let scanStartedAt = 0;
+    let scanHideTimeout = null;
 
     function showToast(msg) {
       const t = document.getElementById('toast');
@@ -1771,6 +1828,21 @@
 
       if (!items.length) {
         grid.className = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4';
+        if (isScanningActive) {
+          grid.innerHTML = `
+            <div class="col-span-full bg-gradient-to-br from-slate-900 via-blue-950/50 to-slate-900 border-2 border-amber-500/60 rounded-2xl p-10 text-center space-y-3 shadow-xl">
+              <div class="inline-flex w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/50 items-center justify-center mx-auto">
+                <svg class="w-7 h-7 text-amber-300 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                </svg>
+              </div>
+              <div class="text-base font-extrabold text-amber-300">Varrendo 18 Portais e Casas de Leilão dos EUA ao vivo...</div>
+              <p class="text-xs text-slate-300 max-w-md mx-auto">Consultando anúncios, lotes de leilão e estimando frete e impostos de importação. Os veículos aparecerão aqui automaticamente assim que a busca terminar.</p>
+            </div>
+          `;
+          return;
+        }
         grid.innerHTML = `
           <div class="col-span-full bg-slate-900/70 border border-slate-800 rounded-2xl p-10 text-center space-y-3">
             <div class="text-3xl">🔎</div>
@@ -1972,6 +2044,96 @@
       await loadDashboard();
     }
 
+    function closeScanBanner() {
+      clearTimeout(scanHideTimeout);
+      clearInterval(scanTimerInterval);
+      const banner = document.getElementById('scanProgressBanner');
+      if (banner) banner.classList.add('hidden');
+    }
+
+    function startScanVisualFeedback(wlObj) {
+      clearTimeout(scanHideTimeout);
+      clearInterval(scanTimerInterval);
+      isScanningActive = true;
+      scanStartedAt = Date.now();
+
+      const banner = document.getElementById('scanProgressBanner');
+      const titleEl = document.getElementById('scanBannerTitle');
+      const subEl = document.getElementById('scanBannerSubtitle');
+      const badgeEl = document.getElementById('scanBannerLiveBadge');
+      const spinnerEl = document.getElementById('scanBannerSpinner');
+      const progressWrap = document.getElementById('scanBannerProgressWrap');
+      const progressBar = document.getElementById('scanBannerProgressBar');
+      const closeBtn = document.getElementById('btnCloseScanBanner');
+      const timerEl = document.getElementById('scanBannerTimer');
+
+      const labelTarget = wlObj
+        ? `${wlObj.year_min || ''}${wlObj.year_max && wlObj.year_max !== wlObj.year_min ? '–' + wlObj.year_max : ''} ${wlObj.make || ''} ${wlObj.model_primary || ''} • ${wlObj.search_scope === 'regional' ? 'Regional' : 'Nationwide (50 Estados)'}`.trim()
+        : 'Veículo selecionado • Nationwide (50 Estados)';
+
+      if (banner) {
+        banner.classList.remove('hidden', 'border-emerald-400', 'border-rose-500');
+        banner.classList.add('border-amber-400');
+      }
+      if (titleEl) titleEl.textContent = 'Buscando veículo nos 18 Portais e Leilões dos EUA...';
+      if (subEl) subEl.textContent = `Alvo ativo: ${labelTarget}`;
+      if (badgeEl) {
+        badgeEl.className = 'inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 animate-pulse';
+        badgeEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-slate-950"></span> BUSCA AO VIVO';
+      }
+      if (spinnerEl) spinnerEl.classList.remove('hidden');
+      if (progressWrap) progressWrap.classList.remove('hidden');
+      if (progressBar) progressBar.className = 'h-full rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-sky-400 scan-bar-indeterminate';
+      if (closeBtn) closeBtn.classList.add('hidden');
+      if (timerEl) timerEl.textContent = '00:00';
+
+      scanTimerInterval = setInterval(() => {
+        const secs = Math.floor((Date.now() - scanStartedAt) / 1000);
+        const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+        const ss = String(secs % 60).padStart(2, '0');
+        if (timerEl) timerEl.textContent = `${mm}:${ss}`;
+      }, 500);
+
+      if (!currentListings.length) renderListingsGrid([]);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function finishScanVisualFeedback(summaryText, isError = false) {
+      isScanningActive = false;
+      clearInterval(scanTimerInterval);
+      const banner = document.getElementById('scanProgressBanner');
+      const titleEl = document.getElementById('scanBannerTitle');
+      const subEl = document.getElementById('scanBannerSubtitle');
+      const badgeEl = document.getElementById('scanBannerLiveBadge');
+      const spinnerEl = document.getElementById('scanBannerSpinner');
+      const progressBar = document.getElementById('scanBannerProgressBar');
+      const closeBtn = document.getElementById('btnCloseScanBanner');
+
+      if (banner) {
+        banner.classList.remove('border-amber-400', 'border-emerald-400', 'border-rose-500');
+        banner.classList.add(isError ? 'border-rose-500' : 'border-emerald-400');
+      }
+      if (titleEl) titleEl.textContent = isError ? 'Atenção na varredura dos portais' : 'Varredura nos 18 Portais Concluída!';
+      if (subEl) subEl.textContent = summaryText;
+      if (badgeEl) {
+        badgeEl.className = isError
+          ? 'inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-500 text-white'
+          : 'inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-400 text-slate-950';
+        badgeEl.textContent = isError ? 'AVISO' : 'CONCLUÍDO';
+      }
+      if (spinnerEl) spinnerEl.classList.add('hidden');
+      if (progressBar) {
+        progressBar.className = isError
+          ? 'h-full w-full rounded-full bg-rose-500'
+          : 'h-full w-full rounded-full bg-emerald-400';
+      }
+      if (closeBtn) closeBtn.classList.remove('hidden');
+
+      scanHideTimeout = setTimeout(() => {
+        if (!isScanningActive && banner) banner.classList.add('hidden');
+      }, 9000);
+    }
+
     async function triggerScanNow() {
       if (!authToken) {
         authToken = localStorage.getItem('cch_token') || '';
@@ -1985,6 +2147,7 @@
         openWatchlistModal(true);
         return;
       }
+      const activeWl = allWatchlists.find(w => w.id === activeWatchlistId) || null;
       const btn = document.getElementById('btnScanNow');
       const txt = document.getElementById('scanBtnText');
       const btnM = document.getElementById('btnScanNowM');
@@ -1992,6 +2155,7 @@
       btn.disabled = true; btnM.disabled = true;
       txt.textContent = 'Varrendo 18 Portais...';
       txtM.textContent = 'Varrendo...';
+      startScanVisualFeedback(activeWl);
       showToast('Iniciando varredura ao vivo nos 18 portais e sites de leilão dos EUA...');
       try {
         const res = await fetch(`/api/scan/${activeWatchlistId}`, { method: 'POST', headers: apiHeaders() });
@@ -2000,18 +2164,24 @@
           currentPartner = null;
           localStorage.removeItem('cch_token');
           updateUserHeaderUI();
+          finishScanVisualFeedback('Sessão expirada. Faça login novamente.', true);
           showLoginModal();
           showToast('Sessão expirada. Faça login novamente.');
           return;
         }
         const data = await res.json();
         if (!res.ok) {
-          showToast(data.detail || 'Varredura em andamento.');
+          const msg = data.detail || 'Varredura em andamento.';
+          finishScanVisualFeedback(msg, true);
+          showToast(msg);
         } else {
-          showToast(`Varredura concluída: ${data.total_scraped} veículos encontrados (${data.interesting_new_listings || 0} novidades)!`);
+          const msg = `${data.total_scraped} veículos encontrados em 18 portais (${data.interesting_new_listings || 0} novidades)!`;
+          finishScanVisualFeedback(msg, false);
+          showToast(`Varredura concluída: ${msg}`);
         }
         await loadDashboard();
       } catch (e) {
+        finishScanVisualFeedback('Erro de conexão durante a varredura.', true);
         showToast('Erro durante a varredura.');
       } finally {
         btn.disabled = false; btnM.disabled = false;
@@ -2033,22 +2203,26 @@
     // =====================================================================
     // TAXONOMIA, SELETORES DEPENDENTES & ENGENHARIA REVERSA DOS 18 PORTAIS
     // =====================================================================
-    function initYearDropdowns() {
+    function initYearDropdowns(forceRebuild = false) {
       const yMinEl = document.getElementById('wlYearMin');
       const yMaxEl = document.getElementById('wlYearMax');
-      if (!yMinEl || !yMaxEl || yMinEl.options.length > 0) return;
+      if (!yMinEl || !yMaxEl) return;
+      if (!forceRebuild && yMinEl.options.length > 0) return;
+      const prevMin = yMinEl.value || '1960';
+      const prevMax = yMaxEl.value || '1970';
+      const cap = maxImportableYear || (new Date().getFullYear() - 30);
       const optsAsc = [];
       const optsDesc = [];
-      for (let y = 1900; y <= 2026; y++) {
+      for (let y = 1900; y <= cap; y++) {
         optsAsc.push(`<option value="${y}">${y}</option>`);
       }
-      for (let y = 2026; y >= 1900; y--) {
+      for (let y = cap; y >= 1900; y--) {
         optsDesc.push(`<option value="${y}">${y}</option>`);
       }
       yMinEl.innerHTML = optsAsc.join('');
       yMaxEl.innerHTML = optsDesc.join('');
-      yMinEl.value = '1960';
-      yMaxEl.value = '1970';
+      yMinEl.value = String(Math.min(Math.max(1900, Number(prevMin) || 1960), cap));
+      yMaxEl.value = String(Math.min(Math.max(1900, Number(prevMax) || 1970), cap));
     }
 
     function getModelGenerations(modelObj) {
@@ -2103,14 +2277,15 @@
       if (!yrVal) return makesList;
       const y = Number(yrVal);
       if (!y) return makesList;
+      const cap = maxImportableYear || (new Date().getFullYear() - 30);
       const out = [];
       for (const mk of makesList) {
         const models = (mk.models || []).filter(md => {
           const ymn = Number(md.year_min_typical || 1900);
-          const ymx = Number(md.year_max_typical || 2026);
+          const ymx = Math.min(Number(md.year_max_typical || cap), cap);
           return ymn <= y && y <= ymx;
         }).map(md => {
-          const gens = (md.generations || []).filter(g => Number(g.year_min || 1900) <= y && y <= Number(g.year_max || 2026));
+          const gens = (md.generations || []).filter(g => Number(g.year_min || 1900) <= y && y <= Math.min(Number(g.year_max || cap), cap));
           return { ...md, generations: gens };
         });
         if (models.length > 0) {
@@ -2135,7 +2310,15 @@
         if (resYears.ok) {
           const dy = await resYears.json();
           taxonomyYears = dy.years || [];
+          if (dy.max_importable_year) {
+            maxImportableYear = Number(dy.max_importable_year);
+          }
         }
+        const ageBadge = document.getElementById('wlImportAgeBadge');
+        if (ageBadge) {
+          ageBadge.textContent = `🇧🇷 Regra Brasil: ≥ 30 anos (até ${maxImportableYear})`;
+        }
+        initYearDropdowns(true);
         populateYearFilterDropdowns();
         populateMakeDropdown();
         if (resPortals.ok) {
@@ -2149,8 +2332,9 @@
     }
 
     function populateYearFilterDropdowns() {
-      const years = taxonomyYears.length ? taxonomyYears : Array.from({ length: 116 }, (_, i) => 2024 - i);
-      const opts = '<option value="">Todos os Anos (Escolher por Geração)</option>' +
+      const cap = maxImportableYear || (new Date().getFullYear() - 30);
+      const years = taxonomyYears.length ? taxonomyYears : Array.from({ length: cap - 1908 }, (_, i) => cap - i);
+      const opts = '<option value="">Todos os Anos Elegíveis (≥ 30 anos)</option>' +
         years.map(y => `<option value="${y}">${y}</option>`).join('');
       const mYr = document.getElementById('wlBaseYearSelect');
       if (mYr) {
@@ -2313,7 +2497,7 @@
         genSel.innerHTML =
           (gens.length > 1 ? '<option value="">-- Selecione a Geração Específica --</option>' : '') +
           gens.map((g, idx) => `<option value="${idx}" data-ymin="${g.year_min}" data-ymax="${g.year_max}" data-short-name="${escapeHtml(g.short_name || '')}">${escapeHtml(g.label)}</option>`).join('') +
-          '<option value="__custom_years__">🔧 Personalizar anos manualmente (item 5 abaixo)</option>';
+          '<option value="__custom_years__">🔧 Personalizar anos manualmente (item 6 abaixo)</option>';
 
         if (baseYr) {
           const yNum = Number(baseYr);
@@ -2827,13 +3011,14 @@
         genSelCheck.focus();
         return;
       }
-      if (isNaN(ymin) || ymin < 1900 || ymin > 2026) {
-        showConsistencyError(`Ano inicial inválido (${ymin || 'em branco'}). Deve estar entre 1900 e 2026.`);
+      const capYear = maxImportableYear || (new Date().getFullYear() - 30);
+      if (isNaN(ymin) || ymin < 1900 || ymin > capYear) {
+        showConsistencyError(`Ano inicial (${ymin || 'em branco'}) não elegível. Para importação ao Brasil o veículo deve ter no mínimo 30 anos (1900 a ${capYear}).`);
         document.getElementById('wlYearMin').focus();
         return;
       }
-      if (isNaN(ymax) || ymax < 1900 || ymax > 2026) {
-        showConsistencyError(`Ano final inválido (${ymax || 'em branco'}). Deve estar entre 1900 e 2026.`);
+      if (isNaN(ymax) || ymax < 1900 || ymax > capYear) {
+        showConsistencyError(`Ano final (${ymax || 'em branco'}) não elegível. Para importação ao Brasil o veículo deve ter no mínimo 30 anos (1900 a ${capYear}).`);
         document.getElementById('wlYearMax').focus();
         return;
       }

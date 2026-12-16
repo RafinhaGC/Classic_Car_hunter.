@@ -1,8 +1,16 @@
 """Standardized Vehicle Taxonomy, Portal Slugs, and Network Hierarchy Rules for Classic Car Hunter."""
 
 from __future__ import annotations
+from datetime import datetime
 import re
 from typing import Any, Optional
+
+MIN_IMPORT_AGE_YEARS = 30
+
+
+def get_max_importable_year() -> int:
+    """Return the newest manufacturing year eligible for Brazil classic-car import (>= 30 years old)."""
+    return datetime.now().year - MIN_IMPORT_AGE_YEARS
 
 
 def normalize_slug(text: str) -> str:
@@ -1377,16 +1385,20 @@ def resolve_portal_slugs(make_input: str, model_input: str) -> dict[str, dict[st
     return {"make": make_res, "model": model_res}
 
 
-def get_available_years(makes: Optional[list[dict[str, Any]]] = None) -> list[int]:
-    """Return sorted descending list of all production years covered across standardized models."""
+def get_available_years(makes: Optional[list[dict[str, Any]]] = None, max_year: Optional[int] = None) -> list[int]:
+    """Return sorted descending list of eligible production years (>= 30 years old for Brazil import)."""
     source = makes if makes is not None else CANONICAL_MAKES
+    cap = int(max_year) if max_year is not None else get_max_importable_year()
     years: set[int] = set()
     for mk in source:
         for md in mk.get("models", []):
             ymn = int(md.get("year_min_typical") or 0)
             ymx = int(md.get("year_max_typical") or 0)
-            if 1900 <= ymn <= ymx <= 2026:
-                years.update(range(ymn, ymx + 1))
+            if ymn <= 0 or ymx <= 0 or ymn > cap:
+                continue
+            ymx_capped = min(ymx, cap, 2026)
+            if 1900 <= ymn <= ymx_capped:
+                years.update(range(ymn, ymx_capped + 1))
     return sorted(years, reverse=True)
 
 
@@ -1395,31 +1407,49 @@ def filter_models_by_year(
     year: Optional[int] = None,
     year_min: Optional[int] = None,
     year_max: Optional[int] = None,
+    max_import_year: Optional[int] = None,
 ) -> list[dict[str, Any]]:
-    """Return models (and matching generations) active in a specific year or [year_min, year_max] slice."""
+    """Return models & generations active in [year_min, year_max] and eligible for Brazil import (>= 30 years)."""
+    cap = int(max_import_year) if max_import_year is not None else get_max_importable_year()
+
     if year is not None:
         q_min = q_max = int(year)
+        if q_min > cap:
+            return []
     elif year_min is not None or year_max is not None:
         q_min = int(year_min if year_min is not None else 1900)
-        q_max = int(year_max if year_max is not None else 2026)
+        q_max = int(year_max if year_max is not None else cap)
         if q_min > q_max:
             q_min, q_max = q_max, q_min
+        q_max = min(q_max, cap)
+        if q_min > q_max:
+            return []
     else:
-        return list(models)
+        q_min, q_max = 1900, cap
 
     filtered: list[dict[str, Any]] = []
     for md in models:
         ymn = int(md.get("year_min_typical") or 1900)
-        ymx = int(md.get("year_max_typical") or 2026)
-        if ymx < q_min or ymn > q_max:
+        ymx = int(md.get("year_max_typical") or cap)
+        if ymn > cap or ymx < q_min or ymn > q_max:
             continue
         md_copy = dict(md)
+        md_copy["year_max_typical"] = min(ymx, cap)
         gens = md.get("generations") or []
         if gens:
-            matching_gens = [
-                g for g in gens
-                if int(g.get("year_max") or 2026) >= q_min and int(g.get("year_min") or 1900) <= q_max
-            ]
+            matching_gens: list[dict[str, Any]] = []
+            for g in gens:
+                g_min = int(g.get("year_min") or 1900)
+                g_max = int(g.get("year_max") or cap)
+                if g_min > cap or g_max < q_min or g_min > q_max:
+                    continue
+                g_copy = dict(g)
+                if g_max > cap:
+                    g_copy["year_max"] = cap
+                    old_lbl = str(g_copy.get("label") or "")
+                    if str(g_max) in old_lbl:
+                        g_copy["label"] = old_lbl.replace(str(g_max), str(cap))
+                matching_gens.append(g_copy)
             if not matching_gens:
                 continue
             md_copy["generations"] = matching_gens
@@ -1432,11 +1462,9 @@ def filter_taxonomy_by_year(
     year: Optional[int] = None,
     year_min: Optional[int] = None,
     year_max: Optional[int] = None,
+    max_import_year: Optional[int] = None,
 ) -> list[dict[str, Any]]:
-    """Filter full Make->Model->Generation tree to only makes & models active in the selected year/range."""
-    if year is None and year_min is None and year_max is None:
-        return makes
-
+    """Filter Make->Model->Generation tree to selected year/range and >= 30-year Brazil import rule."""
     out: list[dict[str, Any]] = []
     for mk in makes:
         matched_models = filter_models_by_year(
@@ -1444,6 +1472,7 @@ def filter_taxonomy_by_year(
             year=year,
             year_min=year_min,
             year_max=year_max,
+            max_import_year=max_import_year,
         )
         if matched_models:
             mk_copy = dict(mk)
