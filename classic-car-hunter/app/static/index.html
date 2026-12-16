@@ -153,7 +153,7 @@
       cursor: grab;
     }
     @media print {
-      header, nav, #quickMakeModelPanel, #loginOverlay, .modal-shell, #toast { display: none !important; }
+      header, nav, #loginOverlay, .modal-shell, #toast { display: none !important; }
       body { background: #ffffff !important; color: #111827 !important; padding: 0 !important; }
       article, tr { break-inside: avoid; background: #ffffff !important; color: #111827 !important; border-color: #cbd5e1 !important; }
     }
@@ -260,21 +260,19 @@
         </div>
       </div>
 
-      <!-- Seletor de Pesquisas -->
+      <!-- Busca Única de Veículos & Seletor de Pesquisa Ativa -->
       <div class="order-3 lg:order-2 w-full lg:w-auto flex flex-col sm:flex-row sm:items-center gap-2 bg-slate-900/90 border border-slate-300/30 rounded-xl px-2.5 py-2">
-        <div class="flex items-center gap-1.5 flex-1 min-w-0">
-          <span class="text-xs text-slate-100 font-semibold whitespace-nowrap">🔎 Pesquisa:</span>
-          <select id="watchlistSelect" onchange="onWatchlistChange()" class="bg-transparent text-xs font-bold text-white focus:outline-none pr-2 cursor-pointer flex-1 min-w-0 lg:max-w-[340px]">
+        <button onclick="openWatchlistModal(true)" title="Buscar novo veículo específico nos 18 portais e leilões dos EUA" class="w-full sm:w-auto text-xs px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold transition shadow-lg border border-amber-300/60 whitespace-nowrap">
+          🔍 + Nova Pesquisa
+        </button>
+        <div class="flex items-center gap-1.5 flex-1 min-w-0 sm:pl-1.5 sm:border-l sm:border-slate-700/80">
+          <span class="text-xs text-slate-100 font-semibold whitespace-nowrap">Pesquisa Ativa:</span>
+          <select id="watchlistSelect" onchange="onWatchlistChange()" class="bg-transparent text-xs font-bold text-white focus:outline-none pr-2 cursor-pointer flex-1 min-w-0 lg:max-w-[300px]">
           </select>
         </div>
-        <div class="flex items-center gap-2">
-          <button id="btnEditWatchlist" onclick="openWatchlistModal(false)" title="Configurar esta pesquisa e agendamento" class="flex-1 sm:flex-none text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600/60 transition hidden">
-            ✏️ Editar / Agendar
-          </button>
-          <button onclick="openWatchlistModal(true)" title="Pesquisar um novo veículo específico" class="flex-1 sm:flex-none text-xs px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold transition border border-slate-300/40">
-            + Nova Pesquisa
-          </button>
-        </div>
+        <button id="btnEditWatchlist" onclick="openWatchlistModal(false)" title="Configurar esta pesquisa e agendamento" class="w-full sm:w-auto text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600/60 transition hidden whitespace-nowrap">
+          ✏️ Editar
+        </button>
       </div>
 
       <!-- Ações Rápidas (desktop / tablet grande). No celular ficam na barra inferior. -->
@@ -531,72 +529,6 @@
       </div>
     </section>
 
-    <!-- PAINEL DE SELEÇÃO ENCADEADA POR DROPDOWN (ANO → MARCA → MODELO → GERAÇÃO) -->
-    <section id="quickMakeModelPanel" class="bg-gradient-to-br from-slate-900 via-slate-900/95 to-slate-950 border border-amber-500/40 rounded-2xl p-4 sm:p-5 shadow-xl space-y-3.5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <span class="text-[10px] uppercase tracking-widest text-amber-400 font-bold">Filtros Encadeados • Zero Erros de Digitação</span>
-          <h2 class="text-sm sm:text-base font-extrabold text-white">🚗 Escolha 1º Ano → 2º Marca → 3º Modelo nos Menus Dropdown</h2>
-        </div>
-        <span id="quickCatalogCountBadge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 font-semibold">
-          Catálogo Oficial Carregado
-        </span>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end text-xs">
-        <div>
-          <label for="quickYearSelect" class="block text-amber-300 font-bold mb-1">1. Ano (Year) ▾</label>
-          <select id="quickYearSelect" onchange="onQuickYearChange()"
-            class="w-full bg-slate-950 border border-amber-500/50 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-semibold focus:border-amber-400 focus:outline-none cursor-pointer">
-            <option value="">Todos os Anos (Por Geração)</option>
-          </select>
-        </div>
-
-        <div>
-          <label for="quickMakeSelect" class="block text-slate-200 font-bold mb-1">2. Marca (Make) ▾</label>
-          <select id="quickMakeSelect" onchange="onQuickMakeChange()"
-            class="w-full bg-slate-950 border border-slate-700 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-semibold focus:border-amber-400 focus:outline-none cursor-pointer">
-            <option value="">-- Selecione a Marca --</option>
-          </select>
-        </div>
-
-        <div>
-          <label for="quickModelSelect" class="block text-slate-200 font-bold mb-1">3. Modelo (Model) ▾</label>
-          <select id="quickModelSelect" onchange="onQuickModelChange()" disabled
-            class="w-full bg-slate-950 border border-slate-700 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-semibold focus:border-amber-400 focus:outline-none cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
-            <option value="">-- Escolha a Marca --</option>
-          </select>
-        </div>
-
-        <div>
-          <label for="quickGenSelect" class="block text-slate-200 font-bold mb-1">4. Geração ▾</label>
-          <select id="quickGenSelect" onchange="onQuickGenChange()" disabled
-            class="w-full bg-slate-950 border border-slate-700 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-semibold focus:border-amber-400 focus:outline-none cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
-            <option value="">-- Escolha o Modelo --</option>
-          </select>
-        </div>
-
-        <div>
-          <label for="quickTrimSelect" class="block text-slate-300 font-semibold mb-1">5. Versão (Opc.) ▾</label>
-          <select id="quickTrimSelect" disabled
-            class="w-full bg-slate-950 border border-slate-700 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-medium focus:border-amber-400 focus:outline-none cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
-            <option value="">Todas da geração</option>
-          </select>
-        </div>
-
-        <div class="flex flex-col sm:flex-row gap-2">
-          <button id="btnQuickLaunchScan" type="button" onclick="launchQuickDropdownSearch(false)"
-            class="flex-1 px-3 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-lg transition whitespace-nowrap">
-            🚀 Buscar EUA
-          </button>
-          <button type="button" onclick="launchQuickDropdownSearch(true)" title="Ajustar preço ($1–$1M) e porto antes de buscar"
-            class="px-2.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/70 font-semibold text-xs transition whitespace-nowrap">
-            ⚙️
-          </button>
-        </div>
-      </div>
-    </section>
-
     <!-- GRADE DE VEÍCULOS -->
     <section id="listingsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
     </section>
@@ -688,7 +620,7 @@
             <!-- SELETOR DEPENDENTE 3: GERAÇÃO ESPECÍFICA DO MODELO (GENERATION DROPDOWN) -->
             <div class="sm:col-span-2">
               <div class="flex items-center justify-between mb-1">
-                <label for="wlGenSelect" class="block text-amber-300 font-extrabold">3. Geração Específica do Modelo (Generation) ▾</label>
+                <label for="wlGenSelect" class="block text-amber-300 font-extrabold">4. Geração Específica do Modelo (Generation) ▾</label>
                 <span id="wlYearSuggestionBadge" class="text-amber-400 font-mono text-[10px]">Filtra apenas a geração escolhida</span>
               </div>
               <select id="wlGenSelect" onchange="onTaxonomyGenChange()" disabled required
@@ -700,7 +632,7 @@
             <!-- SELETOR DEPENDENTE 4: VERSÃO / CARROCERIA (TRIM DROPDOWN) -->
             <div>
               <div class="flex items-center justify-between mb-1">
-                <label for="wlTrimSelect" class="block text-slate-200 font-semibold">4. Versão / Carroceria (Opcional) ▾</label>
+                <label for="wlTrimSelect" class="block text-slate-200 font-semibold">5. Versão / Carroceria (Opcional) ▾</label>
               </div>
               <select id="wlTrimSelect" onchange="onTaxonomyTrimSelectChange()" disabled
                 class="w-full bg-slate-900 border border-slate-700 hover:border-amber-400 rounded-xl px-3 py-2.5 text-white font-medium focus:border-amber-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
@@ -710,7 +642,7 @@
 
             <!-- SELETOR 5: ANOS EXATOS DA GERAÇÃO (1900 – 2026) -->
             <div>
-              <label class="block text-slate-200 font-semibold mb-1">5. Anos da Geração (Ajuste Fino) ▾</label>
+              <label class="block text-slate-200 font-semibold mb-1">6. Anos da Geração (Ajuste Fino) ▾</label>
               <div class="grid grid-cols-2 gap-2">
                 <select id="wlYearMin" onchange="onManualYearDropdownChange()" required
                   class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2.5 text-white font-semibold cursor-pointer">
@@ -1180,7 +1112,6 @@
     let activeWatchlistId = null;
     let taxonomyMakes = [];
     let taxonomyYears = [];
-    let quickYearFilteredMakes = [];
     let modalYearFilteredMakes = [];
     let portalRules = [];
     let systemSettings = {};
@@ -1826,7 +1757,7 @@
             <div class="text-4xl">🏁</div>
             <div class="text-lg font-extrabold text-white">Busca Nationwide & Leilões • Nenhum Veículo Selecionado</div>
             <p class="text-xs text-slate-400 max-w-xl mx-auto leading-relaxed">
-              Use o menu encadeado acima (<strong>1º Ano → 2º Marca → 3º Modelo</strong>) para buscar nos <strong>18 portais e leilões dos EUA</strong>, avaliar os carros diretamente na listagem e exportar PDF clicável.
+              Clique em <strong>🔍 + Nova Pesquisa</strong> no topo para escolher <strong>Ano → Marca → Modelo → Geração</strong>, varrer os <strong>18 portais e leilões dos EUA</strong>, avaliar os veículos na listagem e exportar PDF clicável.
             </p>
             <div class="pt-1">
               <button onclick="openWatchlistModal(true)" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-lg transition">
@@ -2199,7 +2130,6 @@
         if (resTax.ok) {
           const d = await resTax.json();
           taxonomyMakes = d.makes || [];
-          quickYearFilteredMakes = taxonomyMakes;
           modalYearFilteredMakes = taxonomyMakes;
         }
         if (resYears.ok) {
@@ -2208,7 +2138,6 @@
         }
         populateYearFilterDropdowns();
         populateMakeDropdown();
-        populateQuickMakeDropdown();
         if (resPortals.ok) {
           const dp = await resPortals.json();
           portalRules = dp.portals || [];
@@ -2223,267 +2152,11 @@
       const years = taxonomyYears.length ? taxonomyYears : Array.from({ length: 116 }, (_, i) => 2024 - i);
       const opts = '<option value="">Todos os Anos (Escolher por Geração)</option>' +
         years.map(y => `<option value="${y}">${y}</option>`).join('');
-      const qYr = document.getElementById('quickYearSelect');
-      if (qYr) {
-        const prev = qYr.value;
-        qYr.innerHTML = opts;
-        if (prev) qYr.value = prev;
-      }
       const mYr = document.getElementById('wlBaseYearSelect');
       if (mYr) {
         const prevM = mYr.value;
         mYr.innerHTML = opts;
         if (prevM) mYr.value = prevM;
-      }
-    }
-
-    async function onQuickYearChange() {
-      const qYr = document.getElementById('quickYearSelect');
-      const yrVal = (qYr?.value || '').trim();
-      if (yrVal) {
-        try {
-          const res = await fetch(`/api/taxonomy?year=${encodeURIComponent(yrVal)}`, { headers: apiHeaders(), cache: 'no-store' });
-          if (res.ok) {
-            const d = await res.json();
-            quickYearFilteredMakes = d.makes || [];
-          } else {
-            quickYearFilteredMakes = filterMakesByYearLocal(taxonomyMakes, yrVal);
-          }
-        } catch (_) {
-          quickYearFilteredMakes = filterMakesByYearLocal(taxonomyMakes, yrVal);
-        }
-      } else {
-        quickYearFilteredMakes = taxonomyMakes;
-      }
-      populateQuickMakeDropdown();
-      onQuickMakeChange();
-    }
-
-    function populateQuickMakeDropdown() {
-      const qMake = document.getElementById('quickMakeSelect');
-      const badge = document.getElementById('quickCatalogCountBadge');
-      const activeMakes = quickYearFilteredMakes.length ? quickYearFilteredMakes : taxonomyMakes;
-      const qYrVal = (document.getElementById('quickYearSelect')?.value || '').trim();
-      if (badge && activeMakes.length > 0) {
-        const totalModels = activeMakes.reduce((acc, m) => acc + ((m.models && m.models.length) || 0), 0);
-        const totalGens = activeMakes.reduce(
-          (acc, m) => acc + (m.models || []).reduce((a2, md) => a2 + getModelGenerations(md).length, 0),
-          0
-        );
-        badge.textContent = qYrVal
-          ? `Ano ${qYrVal}: ${activeMakes.length} Marcas • ${totalModels} Modelos`
-          : `${activeMakes.length} Marcas • ${totalModels} Modelos • ${totalGens} Gerações`;
-      }
-      if (!qMake) return;
-      const prevVal = qMake.value;
-      qMake.innerHTML = '<option value="">-- Selecione a Marca --</option>' +
-        activeMakes.map(m => `<option value="${escapeHtml(m.canonical_name)}">${escapeHtml(m.canonical_name)} (${escapeHtml(m.country)})</option>`).join('');
-      if (prevVal && activeMakes.some(m => m.canonical_name === prevVal)) {
-        qMake.value = prevVal;
-      } else {
-        qMake.value = '';
-      }
-    }
-
-    async function onQuickMakeChange() {
-      const qYrVal = (document.getElementById('quickYearSelect')?.value || '').trim();
-      const qMake = document.getElementById('quickMakeSelect');
-      const qModel = document.getElementById('quickModelSelect');
-      const qGen = document.getElementById('quickGenSelect');
-      const qTrim = document.getElementById('quickTrimSelect');
-      if (!qMake || !qModel || !qGen || !qTrim) return;
-      const makeVal = qMake.value;
-      if (!makeVal) {
-        qModel.disabled = true;
-        qModel.innerHTML = '<option value="">-- Escolha a Marca --</option>';
-        qGen.disabled = true;
-        qGen.innerHTML = '<option value="">-- Escolha o Modelo --</option>';
-        qTrim.disabled = true;
-        qTrim.innerHTML = '<option value="">Todas da geração</option>';
-        return;
-      }
-
-      const activeMakes = quickYearFilteredMakes.length ? quickYearFilteredMakes : taxonomyMakes;
-      const makeObj = activeMakes.find(m => m.canonical_name.toLowerCase() === makeVal.toLowerCase());
-      let models = (makeObj && makeObj.models) ? makeObj.models : [];
-      if (qYrVal) {
-        try {
-          const rMod = await fetch(`/api/taxonomy/models?make=${encodeURIComponent(makeVal)}&year=${encodeURIComponent(qYrVal)}`, { headers: apiHeaders(), cache: 'no-store' });
-          if (rMod.ok) {
-            const dm = await rMod.json();
-            if (Array.isArray(dm.models)) {
-              models = dm.models;
-              if (makeObj) makeObj.models = models;
-            }
-          }
-        } catch (_) {}
-      }
-
-      qModel.disabled = false;
-      qModel.innerHTML = '<option value="">-- Selecione o Modelo --</option>' +
-        models.map(m => {
-          const gCount = getModelGenerations(m).length;
-          return `<option value="${escapeHtml(m.canonical_name)}">${escapeHtml(m.canonical_name)} (${gCount} ${gCount === 1 ? 'geração' : 'gerações'})</option>`;
-        }).join('');
-      qGen.disabled = true;
-      qGen.innerHTML = '<option value="">-- Escolha o Modelo --</option>';
-      qTrim.disabled = true;
-      qTrim.innerHTML = '<option value="">Todas da geração</option>';
-    }
-
-    function onQuickModelChange() {
-      const qYrVal = (document.getElementById('quickYearSelect')?.value || '').trim();
-      const qMake = document.getElementById('quickMakeSelect');
-      const qModel = document.getElementById('quickModelSelect');
-      const qGen = document.getElementById('quickGenSelect');
-      const qTrim = document.getElementById('quickTrimSelect');
-      if (!qMake || !qModel || !qGen || !qTrim) return;
-      const activeMakes = quickYearFilteredMakes.length ? quickYearFilteredMakes : taxonomyMakes;
-      const makeObj = activeMakes.find(m => m.canonical_name.toLowerCase() === qMake.value.toLowerCase());
-      const modelObj = makeObj ? (makeObj.models || []).find(m => m.canonical_name.toLowerCase() === qModel.value.toLowerCase()) : null;
-      if (!modelObj) {
-        qGen.disabled = true;
-        qGen.innerHTML = '<option value="">-- Escolha o Modelo --</option>';
-        qTrim.disabled = true;
-        qTrim.innerHTML = '<option value="">Todas da geração</option>';
-        return;
-      }
-      const gens = getModelGenerations(modelObj);
-      qGen.disabled = false;
-      qGen.innerHTML = (gens.length > 1 ? '<option value="">-- Selecione a Geração --</option>' : '') +
-        gens.map((g, idx) => `<option value="${idx}" data-ymin="${g.year_min}" data-ymax="${g.year_max}" data-short-name="${escapeHtml(g.short_name || '')}">${escapeHtml(g.label)}</option>`).join('');
-      if (qYrVal) {
-        const yNum = Number(qYrVal);
-        const matchIdx = gens.findIndex(g => Number(g.year_min) <= yNum && yNum <= Number(g.year_max));
-        qGen.value = matchIdx >= 0 ? String(matchIdx) : '0';
-      } else if (gens.length === 1) {
-        qGen.value = '0';
-      }
-      onQuickGenChange();
-    }
-
-    function onQuickGenChange() {
-      const qMake = document.getElementById('quickMakeSelect');
-      const qModel = document.getElementById('quickModelSelect');
-      const qGen = document.getElementById('quickGenSelect');
-      const qTrim = document.getElementById('quickTrimSelect');
-      if (!qMake || !qModel || !qGen || !qTrim) return;
-      const activeMakes = quickYearFilteredMakes.length ? quickYearFilteredMakes : taxonomyMakes;
-      const makeObj = activeMakes.find(m => m.canonical_name.toLowerCase() === qMake.value.toLowerCase());
-      const modelObj = makeObj ? (makeObj.models || []).find(m => m.canonical_name.toLowerCase() === qModel.value.toLowerCase()) : null;
-      const gens = getModelGenerations(modelObj);
-      const genIdx = qGen.value !== '' ? parseInt(qGen.value, 10) : -1;
-      const genObj = (genIdx >= 0 && gens[genIdx]) ? gens[genIdx] : null;
-      const variants = (genObj && genObj.variants && genObj.variants.length > 0)
-        ? genObj.variants
-        : ((modelObj && modelObj.common_variants) ? modelObj.common_variants : []);
-
-      if (genObj && variants.length > 0) {
-        qTrim.disabled = false;
-        qTrim.innerHTML = '<option value="">Todas da geração</option>' +
-          variants.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
-      } else {
-        qTrim.disabled = true;
-        qTrim.innerHTML = '<option value="">Todas da geração</option>';
-      }
-    }
-
-    async function launchQuickDropdownSearch(openOptionsModal = false) {
-      if (!authToken) authToken = localStorage.getItem('cch_token') || '';
-      if (!authToken || !currentPartner) {
-        showLoginModal();
-        showToast('Faça login para buscar veículos nos 18 portais dos EUA.');
-        return;
-      }
-      const qYrVal = (document.getElementById('quickYearSelect')?.value || '').trim();
-      const makeVal = (document.getElementById('quickMakeSelect')?.value || '').trim();
-      const modelVal = (document.getElementById('quickModelSelect')?.value || '').trim();
-      const genIdxStr = document.getElementById('quickGenSelect')?.value ?? '';
-      const trimVal = (document.getElementById('quickTrimSelect')?.value || '').trim();
-
-      if (!makeVal) {
-        showToast('Selecione primeiro a Marca (Make) no menu dropdown.');
-        document.getElementById('quickMakeSelect')?.focus();
-        return;
-      }
-      if (!modelVal) {
-        showToast('Selecione o Modelo (Model) no menu dropdown.');
-        document.getElementById('quickModelSelect')?.focus();
-        return;
-      }
-      if (genIdxStr === '' && !qYrVal) {
-        showToast('Selecione o Ano ou a Geração específica do modelo para não misturar anos diferentes.');
-        document.getElementById('quickGenSelect')?.focus();
-        return;
-      }
-
-      const activeMakes = quickYearFilteredMakes.length ? quickYearFilteredMakes : taxonomyMakes;
-      const makeObj = activeMakes.find(m => m.canonical_name.toLowerCase() === makeVal.toLowerCase());
-      const modelObj = makeObj ? (makeObj.models || []).find(m => m.canonical_name.toLowerCase() === modelVal.toLowerCase()) : null;
-      const gens = getModelGenerations(modelObj);
-      const genObj = genIdxStr !== '' ? (gens[parseInt(genIdxStr, 10)] || gens[0]) : gens[0];
-      const ymin = qYrVal ? Number(qYrVal) : (genObj ? genObj.year_min : 1960);
-      const ymax = qYrVal ? Number(qYrVal) : (genObj ? genObj.year_max : 1970);
-      const genShort = (genObj && genObj.short_name && genObj.short_name !== 'Geração Clássica' && genObj.short_name !== 'Ano Único')
-        ? ` • ${genObj.short_name}`
-        : '';
-
-      if (openOptionsModal) {
-        await openWatchlistModal(true, { year: qYrVal, make: makeVal, model: modelVal, genIndex: genIdxStr !== '' ? parseInt(genIdxStr, 10) : 0, trim: trimVal, ymin, ymax });
-        return;
-      }
-
-      const yrPart = ymin === ymax ? `${ymin}` : `${ymin}–${ymax}`;
-      const autoName = `${makeVal} ${modelVal}${genShort}${trimVal ? ' ' + trimVal : ''} (${yrPart})`;
-
-      const btn = document.getElementById('btnQuickLaunchScan');
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = '⏳ Varrendo...';
-      }
-      try {
-        const payload = {
-          name: autoName,
-          client_name: '',
-          owner_partner_id: currentPartner ? currentPartner.id : 1,
-          make: makeVal,
-          model_primary: modelVal,
-          related_keywords: trimVal,
-          year_min: ymin,
-          year_max: ymax,
-          price_min: 1,
-          price_max: 1000000,
-          search_scope: 'nationwide',
-          target_city: 'Deerfield Beach',
-          target_state: 'FL',
-          target_zip: '33441',
-          schedule_mode: 'manual_only',
-          runs_per_day: 3,
-          fixed_hours: '08:00,14:00,20:00',
-          notify_target: 'owner',
-          notify_only_new_interesting: 1,
-          min_alert_score: 55,
-          sources: ALL_18_SOURCES,
-          auto_notify_email: 0,
-          auto_notify_whatsapp: 0,
-          is_active: 1
-        };
-        const res = await fetch('/api/watchlists', { method: 'POST', headers: apiHeaders(), body: JSON.stringify(payload) });
-        const saved = await res.json();
-        if (res.ok && saved.id) {
-          activeWatchlistId = saved.id;
-          await loadDashboard();
-          await triggerScanNow();
-        } else {
-          showToast(saved.detail || 'Erro ao criar pesquisa.');
-        }
-      } catch (err) {
-        showToast('Erro de comunicação: ' + err.message);
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = '🚀 Buscar EUA';
-        }
       }
     }
 
