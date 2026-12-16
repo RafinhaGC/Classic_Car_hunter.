@@ -3,6 +3,7 @@
 from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
+import math
 import re
 import time
 from typing import Any, Optional
@@ -315,6 +316,65 @@ def _deduplicate_listings(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return list(by_sig.values())
 
 
+def _haversine_miles(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Calculate great-circle distance in miles between two coordinates."""
+    r = 3958.8
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return round(2 * r * math.atan2(math.sqrt(a), math.sqrt(max(0.0, 1.0 - a))), 1)
+
+
+def _get_model_search_aliases(make: str, model: str, y_min: int = 1900, y_max: int = 2026) -> list[str]:
+    """Expand series/multi-badge models (e.g. Mercedes SL-Class R129 -> SL500, 500SL, 300SL, SL320, SL600)."""
+    mk = (make or "").strip().lower()
+    md = (model or "").strip().lower()
+    out: list[str] = []
+
+    def _add(tok: str) -> None:
+        t = tok.strip().lower()
+        if t and t not in out:
+            out.append(t)
+
+    _add(re.sub(r"[^a-z0-9-]+", "-", md.split("/")[0].strip()).strip("-"))
+
+    if "/" in md:
+        for part in md.split("/"):
+            p_clean = re.sub(r"\([^)]*\)", "", part).strip()
+            for tok in re.findall(r"[a-z0-9]+", p_clean):
+                if len(tok) >= 2 and tok not in ("class", "series", "pagoda", "the", "and"):
+                    _add(tok)
+
+    if "mercedes" in mk and ("sl-class" in md or md == "sl" or "r129" in md or "r107" in md or "560sl" in md or "500sl" in md or "sl500" in md):
+        if y_max >= 1989 and y_min <= 2002:
+            for a in ("sl-class", "sl500", "500sl", "300sl", "sl320", "sl600", "600sl", "r129"):
+                _add(a)
+        if y_min <= 1989 and y_max >= 1971:
+            for a in ("560sl", "450sl", "380sl", "350sl", "r107"):
+                _add(a)
+    elif "mercedes" in mk and ("s-class" in md or "sel" in md or "sec" in md):
+        for a in ("s-class", "560sel", "560sec", "500sel", "420sel", "300sd", "300se", "s500", "s320"):
+            _add(a)
+    elif "mercedes" in mk and ("e-class" in md or "300e" in md or "500e" in md):
+        for a in ("e-class", "300e", "500e", "300ce", "e320", "e420"):
+            _add(a)
+    elif "bmw" in mk and "3-series" in md:
+        for a in ("3-series", "325i", "325is", "318i", "325e", "m3"):
+            _add(a)
+    elif "bmw" in mk and "5-series" in md:
+        for a in ("5-series", "535i", "528e", "530i", "540i", "m5"):
+            _add(a)
+    elif "bmw" in mk and "6-series" in md:
+        for a in ("6-series", "635csi", "633csi", "m6"):
+            _add(a)
+    elif "porsche" in mk and "911" in md:
+        for a in ("911", "911-carrera", "911-targa", "911-turbo", "964", "993"):
+            _add(a)
+
+    return out
+
+
 def _sample_generation_years(y_min: int, y_max: int, max_count: int = 4) -> list[int]:
     """Pick representative years inside [y_min, y_max] for portal search URLs."""
     if y_min >= y_max:
@@ -363,10 +423,14 @@ def _matches_watchlist_generation_and_model(
                 tokens.extend(syns)
 
     for tok in tokens:
+        if len(tok) <= 3:
+            if re.search(rf"(?<![a-z0-9]){re.escape(tok)}(?![a-z0-9])", haystack):
+                return True
+            continue
         if tok in haystack:
             return True
         tok_compact = re.sub(r"[\s\-_/']", "", tok)
-        if len(tok_compact) >= 2 and tok_compact in haystack_compact:
+        if len(tok_compact) >= 4 and tok_compact in haystack_compact:
             return True
 
     return False
@@ -538,36 +602,37 @@ def _make_listing_id(watchlist_id: int, source: str, ext_id: str) -> str:
 # 1. CLASSICCARS.COM SCRAPER
 # =====================================================================
 def scrape_classiccars(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
-    """Scrape ClassicCars.com using standardized taxonomy slugs and year ranges."""
+    """Scrape ClassicCars.com using standardized taxonomy slugs, badge aliases, and deeper pagination."""
     slugs = resolve_portal_slugs(watchlist.get("make") or "", watchlist.get("model_primary") or "")
     make_slug = slugs["make"]["classiccars"]
     primary_slug = slugs["model"]["classiccars"]
     y_min = int(watchlist.get("year_min", 1960))
     y_max = int(watchlist.get("year_max", 1960))
     related_raw = (watchlist.get("related_keywords") or "").lower()
+    aliases = _get_model_search_aliases(watchlist.get("make") or "", watchlist.get("model_primary") or "", y_min, y_max)
 
     year_segment = str(y_min) if y_min == y_max else f"{y_min}-{y_max}"
     urls = []
     if primary_slug:
         urls.append(f"https://classiccars.com/listings/find/{year_segment}/{make_slug}/{primary_slug}")
+    for alias in aliases[:6]:
+        u_alias = f"https://classiccars.com/listings/find/{year_segment}/{make_slug}/{alias}"
+        if u_alias not in urls:
+            urls.append(u_alias)
     if "hearse" in related_raw or primary_slug in ("eureka", "hearse"):
         urls.append(f"https://classiccars.com/listings/find/{year_segment}/{make_slug}/hearse")
         urls.append(f"https://classiccars.com/listings/find/{year_segment}/{make_slug}")
-    elif not primary_slug:
+    elif not primary_slug or len(aliases) > 1:
         urls.append(f"https://classiccars.com/listings/find/{year_segment}/{make_slug}")
 
     results: dict[str, dict[str, Any]] = {}
     session = _get_chrome_session()
 
-    expanded_urls: list[str] = []
-    for base_u in urls:
-        expanded_urls.append(base_u)
-
-    for url in expanded_urls:
+    for url in list(dict.fromkeys(urls)):
         try:
-            for page_num in (1, 2):
+            for page_num in range(1, 5):
                 page_url = url if page_num == 1 else f"{url}{'&' if '?' in url else '?'}p={page_num}"
-                resp = session.get(page_url, timeout=20)
+                resp = session.get(page_url, timeout=16)
                 if resp.status_code != 200:
                     break
                 soup = BeautifulSoup(resp.text, "lxml")
@@ -703,15 +768,21 @@ def scrape_autotrader(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
     gen_years = _sample_generation_years(y_min, y_max, max_count=3)
     primary_kw = (watchlist.get("model_primary") or "").split("/")[0].strip().lower()
     related_kws = [k.strip().lower() for k in (watchlist.get("related_keywords") or "").split(",") if k.strip()]
+    aliases = _get_model_search_aliases(watchlist.get("make") or "", watchlist.get("model_primary") or "", y_min, y_max)
 
     urls = []
     if model_slug and model_slug != make_slug:
+        urls.append(f"https://classics.autotrader.com/classic-cars-for-sale/{make_slug}_{model_slug}-for-sale?year_from={y_min}&year_to={y_max}")
+        for alias in aliases[1:6]:
+            a_slug = alias.replace("-", "_")
+            urls.append(f"https://classics.autotrader.com/classic-cars-for-sale/{make_slug}_{a_slug}-for-sale?year_from={y_min}&year_to={y_max}")
         for yr in gen_years:
             urls.append(f"https://classics.autotrader.com/classic-cars-for-sale/{yr}-{make_slug}_{model_slug}-for-sale")
-        urls.append(f"https://classics.autotrader.com/classic-cars-for-sale/{make_slug}_{model_slug}-for-sale?year_from={y_min}&year_to={y_max}")
     else:
         for yr in gen_years:
             urls.append(f"https://classics.autotrader.com/classic-cars-for-sale/{yr}-{make_slug}-for-sale")
+    if len(aliases) > 1:
+        urls.append(f"https://classics.autotrader.com/classic-cars-for-sale/{make_slug}-for-sale?year_from={y_min}&year_to={y_max}")
     if primary_kw and primary_kw in ("eureka", "hearse"):
         for rkw in (related_kws or ["hearse", "ambulance"])[:2]:
             urls.append(f"https://classics.autotrader.com/classic-cars-for-sale/{make_slug}-for-sale?keyword={quote_plus(rkw)}")
@@ -720,83 +791,89 @@ def scrape_autotrader(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
     session = _get_chrome_session()
     decoder = json.JSONDecoder()
 
-    for url in urls:
+    for url in list(dict.fromkeys(urls)):
         try:
-            resp = session.get(url, timeout=20)
-            if resp.status_code != 200:
-                continue
+            for page_num in (1, 2):
+                page_url = url if page_num == 1 else f"{url}{'&' if '?' in url else '?'}page={page_num}"
+                resp = session.get(page_url, timeout=16)
+                if resp.status_code != 200:
+                    break
 
-            # Also extract descriptions from ld+json if present
-            soup = BeautifulSoup(resp.text, "lxml")
-            ld_descriptions: dict[str, str] = {}
-            ld_tag = soup.find("script", type="application/ld+json")
-            if ld_tag and ld_tag.string:
-                try:
-                    ld_list = json.loads(ld_tag.string)
-                    if isinstance(ld_list, list):
-                        for entry in ld_list:
-                            if isinstance(entry, dict) and entry.get("@type") == "Car":
-                                ld_descriptions[entry.get("name", "")] = entry.get("description", "")
-                except Exception:
-                    pass
+                # Also extract descriptions from ld+json if present
+                soup = BeautifulSoup(resp.text, "lxml")
+                ld_descriptions: dict[str, str] = {}
+                ld_tag = soup.find("script", type="application/ld+json")
+                if ld_tag and ld_tag.string:
+                    try:
+                        ld_list = json.loads(ld_tag.string)
+                        if isinstance(ld_list, list):
+                            for entry in ld_list:
+                                if isinstance(entry, dict) and entry.get("@type") == "Car":
+                                    ld_descriptions[entry.get("name", "")] = entry.get("description", "")
+                    except Exception:
+                        pass
 
-            marker = "window.__PRELOADED_STATE__ = "
-            idx = resp.text.find(marker)
-            if idx == -1:
-                continue
+                marker = "window.__PRELOADED_STATE__ = "
+                idx = resp.text.find(marker)
+                if idx == -1:
+                    break
 
-            state, _ = decoder.raw_decode(resp.text[idx + len(marker):])
-            vehicles = state.get("current_search", {}).get("results", [])
-            for v in vehicles:
-                ext_id = str(v.get("id") or "")
-                if not ext_id or ext_id in results:
-                    continue
+                state, _ = decoder.raw_decode(resp.text[idx + len(marker):])
+                vehicles = state.get("current_search", {}).get("results", [])
+                if not vehicles:
+                    break
+                for v in vehicles:
+                    ext_id = str(v.get("id") or "")
+                    if not ext_id or ext_id in results:
+                        continue
 
-                title = v.get("title") or f"{v.get('year', '')} {v.get('make', '')} {v.get('model', '')}".strip()
-                v_year = extract_year_from_text(str(v.get("year") or title))
+                    title = v.get("title") or f"{v.get('year', '')} {v.get('make', '')} {v.get('model', '')}".strip()
+                    v_year = extract_year_from_text(str(v.get("year") or title))
 
-                desc = ld_descriptions.get(title, "")
-                if not _matches_watchlist_generation_and_model(title, v_year, watchlist, f"{v.get('model', '')} {v.get('trim', '')}"):
-                    continue
+                    desc = ld_descriptions.get(title, "")
+                    if not _matches_watchlist_generation_and_model(title, v_year, watchlist, f"{v.get('model', '')} {v.get('trim', '')}"):
+                        continue
 
-                price_usd, price_display = parse_price_to_usd(v.get("price"))
-                seller = v.get("seller") or {}
-                loc_str = seller.get("location") or ""
-                city = seller.get("public_city") or ""
-                state_name = seller.get("public_state") or ""
-                zip_code = str(seller.get("public_zip") or "")
-                state_code = STATE_NAME_TO_CODE.get(state_name.lower(), state_name[:2].upper() if state_name else "")
+                    price_usd, price_display = parse_price_to_usd(v.get("price"))
+                    seller = v.get("seller") or {}
+                    loc_str = seller.get("location") or ""
+                    city = seller.get("public_city") or ""
+                    state_name = seller.get("public_state") or ""
+                    zip_code = str(seller.get("public_zip") or "")
+                    state_code = STATE_NAME_TO_CODE.get(state_name.lower(), state_name[:2].upper() if state_name else "")
 
-                vdp_url = v.get("vdp_url") or ""
-                full_url = f"https://classics.autotrader.com{vdp_url}" if vdp_url.startswith("/") else vdp_url
+                    vdp_url = v.get("vdp_url") or ""
+                    full_url = f"https://classics.autotrader.com{vdp_url}" if vdp_url.startswith("/") else vdp_url
 
-                photos = v.get("photos") or []
-                image_url = photos[0] if photos else ""
+                    photos = v.get("photos") or []
+                    image_url = photos[0] if photos else ""
 
-                subtitle_parts = [p for p in [v.get("engine"), v.get("exterior_color"), f"{v.get('mileage'):,} mi" if isinstance(v.get("mileage"), int) else None] if p]
+                    subtitle_parts = [p for p in [v.get("engine"), v.get("exterior_color"), f"{v.get('mileage'):,} mi" if isinstance(v.get("mileage"), int) else None] if p]
 
-                item = {
-                    "id": _make_listing_id(watchlist["id"], "autotrader", ext_id),
-                    "watchlist_id": watchlist["id"],
-                    "source": "autotrader",
-                    "external_id": ext_id,
-                    "title": title,
-                    "subtitle": " • ".join(subtitle_parts),
-                    "year": v_year,
-                    "make": v.get("make") or watchlist.get("make", "Cadillac"),
-                    "model": v.get("model") or "",
-                    "price_usd": price_usd,
-                    "price_display": price_display,
-                    "location": loc_str or f"{city}, {state_code} {zip_code}".strip(" ,"),
-                    "city": city,
-                    "state": state_code,
-                    "zip_code": zip_code,
-                    "url": full_url,
-                    "image_url": image_url,
-                    "description": desc[:400] if desc else " • ".join(subtitle_parts),
-                    "seller_info": "Private Seller" if v.get("sale_type") == "private_seller" else "Dealer (Autotrader Classics)",
-                }
-                results[ext_id] = score_and_classify_listing(item, watchlist)
+                    item = {
+                        "id": _make_listing_id(watchlist["id"], "autotrader", ext_id),
+                        "watchlist_id": watchlist["id"],
+                        "source": "autotrader",
+                        "external_id": ext_id,
+                        "title": title,
+                        "subtitle": " • ".join(subtitle_parts),
+                        "year": v_year,
+                        "make": v.get("make") or watchlist.get("make", "Cadillac"),
+                        "model": v.get("model") or "",
+                        "price_usd": price_usd,
+                        "price_display": price_display,
+                        "location": loc_str or f"{city}, {state_code} {zip_code}".strip(" ,"),
+                        "city": city,
+                        "state": state_code,
+                        "zip_code": zip_code,
+                        "url": full_url,
+                        "image_url": image_url,
+                        "description": desc[:400] if desc else " • ".join(subtitle_parts),
+                        "seller_info": "Private Seller" if v.get("sale_type") == "private_seller" else "Dealer (Autotrader Classics)",
+                    }
+                    results[ext_id] = score_and_classify_listing(item, watchlist)
+                if len(vehicles) < 15:
+                    break
         except Exception as exc:
             print(f"[Autotrader] Error scraping {url}: {exc}")
 
@@ -816,15 +893,20 @@ def scrape_hemmings(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
     gen_years = _sample_generation_years(y_min, y_max, max_count=3)
     primary_kw = (watchlist.get("model_primary") or "").split("/")[0].strip().lower()
     related_kws = [k.strip().lower() for k in (watchlist.get("related_keywords") or "").split(",") if k.strip()]
+    aliases = _get_model_search_aliases(watchlist.get("make") or "", watchlist.get("model_primary") or "", y_min, y_max)
 
     urls = []
     if model_slug and model_slug not in (make_slug, "all-models"):
+        urls.append(f"https://www.hemmings.com/classifieds/cars-for-sale/{make_slug}/{model_slug}?year_min={y_min}&year_max={y_max}")
+        for alias in aliases[1:6]:
+            urls.append(f"https://www.hemmings.com/classifieds/cars-for-sale/{make_slug}/{alias}?year_min={y_min}&year_max={y_max}")
         for yr in gen_years:
             urls.append(f"https://www.hemmings.com/classifieds/cars-for-sale/{make_slug}/{model_slug}/{yr}")
-        urls.append(f"https://www.hemmings.com/classifieds/cars-for-sale/{make_slug}/{model_slug}?year_min={y_min}&year_max={y_max}")
     else:
         for yr in gen_years:
             urls.append(f"https://www.hemmings.com/classifieds/cars-for-sale/{make_slug}/all-models/{yr}")
+    if len(aliases) > 1:
+        urls.append(f"https://www.hemmings.com/classifieds/cars-for-sale/{make_slug}/all-models?year_min={y_min}&year_max={y_max}")
     if primary_kw in ("eureka", "hearse"):
         for rkw in (related_kws or ["hearse", "ambulance"])[:2]:
             urls.append(f"https://www.hemmings.com/classifieds/cars-for-sale/{make_slug}?q={quote_plus(rkw)}&year_min={y_min}&year_max={y_max}")
@@ -832,75 +914,81 @@ def scrape_hemmings(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
     results: dict[str, dict[str, Any]] = {}
     session = _get_chrome_session()
 
-    for url in urls:
+    for url in list(dict.fromkeys(urls)):
         try:
-            resp = session.get(url, timeout=20)
-            if resp.status_code != 200:
-                continue
-            soup = BeautifulSoup(resp.text, "lxml")
-            ls_tag = soup.find("script", id="listings-search-json")
-            if not ls_tag or not ls_tag.string:
-                continue
+            for page_num in (1, 2):
+                page_url = url if page_num == 1 else f"{url}{'&' if '?' in url else '?'}page={page_num}"
+                resp = session.get(page_url, timeout=16)
+                if resp.status_code != 200:
+                    break
+                soup = BeautifulSoup(resp.text, "lxml")
+                ls_tag = soup.find("script", id="listings-search-json")
+                if not ls_tag or not ls_tag.string:
+                    break
 
-            data = json.loads(ls_tag.string)
-            items = data.get("results", {}).get("results", [])
-            for it in items:
-                ext_id = str(it.get("id") or "")
-                if not ext_id or ext_id in results:
-                    continue
+                data = json.loads(ls_tag.string)
+                items = data.get("results", {}).get("results", [])
+                if not items:
+                    break
+                for it in items:
+                    ext_id = str(it.get("id") or "")
+                    if not ext_id or ext_id in results:
+                        continue
 
-                title = (it.get("long_title") or it.get("title") or "").strip()
-                if not title:
-                    continue
+                    title = (it.get("long_title") or it.get("title") or "").strip()
+                    if not title:
+                        continue
 
-                raw_price = it.get("price") or it.get("current_price") or it.get("current_bid")
-                price_usd, price_display = parse_price_to_usd(raw_price)
+                    raw_price = it.get("price") or it.get("current_price") or it.get("current_bid")
+                    price_usd, price_display = parse_price_to_usd(raw_price)
 
-                loc_raw = it.get("location") or ""
-                city = it.get("city") or ""
-                state = it.get("state") or ""
-                _, parsed_state, zip_code = parse_location_parts(loc_raw)
-                state_code = state if len(state) == 2 else (parsed_state or STATE_NAME_TO_CODE.get(state.lower(), ""))
+                    loc_raw = it.get("location") or ""
+                    city = it.get("city") or ""
+                    state = it.get("state") or ""
+                    _, parsed_state, zip_code = parse_location_parts(loc_raw)
+                    state_code = state if len(state) == 2 else (parsed_state or STATE_NAME_TO_CODE.get(state.lower(), ""))
 
-                thumb = it.get("thumbnail") or {}
-                image_url = (
-                    thumb.get("xl", {}).get("16:9")
-                    or thumb.get("lg", {}).get("16:9")
-                    or thumb.get("md", {}).get("16:9")
-                    or ""
-                )
+                    thumb = it.get("thumbnail") or {}
+                    image_url = (
+                        thumb.get("xl", {}).get("16:9")
+                        or thumb.get("lg", {}).get("16:9")
+                        or thumb.get("md", {}).get("16:9")
+                        or ""
+                    )
 
-                full_url = it.get("url") or f"https://www.hemmings.com{it.get('relative_url', '')}"
-                year = extract_year_from_text(str(it.get("year") or title))
-                if not _matches_watchlist_generation_and_model(title, year, watchlist, str(it.get("model") or "")):
-                    continue
+                    full_url = it.get("url") or f"https://www.hemmings.com{it.get('relative_url', '')}"
+                    year = extract_year_from_text(str(it.get("year") or title))
+                    if not _matches_watchlist_generation_and_model(title, year, watchlist, str(it.get("model") or "")):
+                        continue
 
-                seller = it.get("seller") or ("Dealer Certificado" if it.get("certified_dealer") else "Hemmings Classifieds")
-                listing_type = it.get("type") or it.get("listing_type") or ""
-                subtitle = f"Hemmings {listing_type.replace('_', ' ').title()}".strip()
+                    seller = it.get("seller") or ("Dealer Certificado" if it.get("certified_dealer") else "Hemmings Classifieds")
+                    listing_type = it.get("type") or it.get("listing_type") or ""
+                    subtitle = f"Hemmings {listing_type.replace('_', ' ').title()}".strip()
 
-                item = {
-                    "id": _make_listing_id(watchlist["id"], "hemmings", ext_id),
-                    "watchlist_id": watchlist["id"],
-                    "source": "hemmings",
-                    "external_id": ext_id,
-                    "title": title,
-                    "subtitle": subtitle,
-                    "year": year,
-                    "make": watchlist.get("make", "Cadillac"),
-                    "model": it.get("title", "").replace(str(year or ""), "").replace(watchlist.get("make", "Cadillac"), "").strip(),
-                    "price_usd": price_usd,
-                    "price_display": price_display,
-                    "location": f"{city}, {state_code}".strip(" ,") if (city or state_code) else loc_raw,
-                    "city": city,
-                    "state": state_code,
-                    "zip_code": zip_code or "",
-                    "url": full_url,
-                    "image_url": image_url,
-                    "description": it.get("abstract") or f"{title} listado via {seller} no Hemmings.",
-                    "seller_info": str(seller),
-                }
-                results[ext_id] = score_and_classify_listing(item, watchlist)
+                    item = {
+                        "id": _make_listing_id(watchlist["id"], "hemmings", ext_id),
+                        "watchlist_id": watchlist["id"],
+                        "source": "hemmings",
+                        "external_id": ext_id,
+                        "title": title,
+                        "subtitle": subtitle,
+                        "year": year,
+                        "make": watchlist.get("make", "Cadillac"),
+                        "model": it.get("title", "").replace(str(year or ""), "").replace(watchlist.get("make", "Cadillac"), "").strip(),
+                        "price_usd": price_usd,
+                        "price_display": price_display,
+                        "location": f"{city}, {state_code}".strip(" ,") if (city or state_code) else loc_raw,
+                        "city": city,
+                        "state": state_code,
+                        "zip_code": zip_code or "",
+                        "url": full_url,
+                        "image_url": image_url,
+                        "description": it.get("abstract") or f"{title} listado via {seller} no Hemmings.",
+                        "seller_info": str(seller),
+                    }
+                    results[ext_id] = score_and_classify_listing(item, watchlist)
+                if len(items) < 20:
+                    break
         except Exception as exc:
             print(f"[Hemmings] Error scraping {url}: {exc}")
 
@@ -1460,24 +1548,134 @@ def _scrape_generic_portal(
 # 6. EXISTING PORTALS (NATIONWIDE & REGIONAL AWARE)
 # =====================================================================
 def scrape_bringatrailer(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
+    """Scrape Bring a Trailer live auctions using auctionsCurrentInitialData JSON + category fallback."""
     slugs = resolve_portal_slugs(watchlist.get("make") or "", watchlist.get("model_primary") or "")
-    make = slugs["make"]["bringatrailer"]
-    model = slugs["model"]["bringatrailer"]
+    make_slug = slugs["make"]["bringatrailer"]
+    model_slug = slugs["model"]["bringatrailer"]
+    make_ref = (watchlist.get("make") or make_slug).strip()
     y_min = int(watchlist.get("year_min", 1960))
     y_max = int(watchlist.get("year_max", y_min))
-    years = _sample_generation_years(y_min, y_max, max_count=2)
-    urls = [f"https://bringatrailer.com/auctions/?search={quote_plus(f'{make} {model}'.strip())}"]
-    for yr in years:
-        urls.append(f"https://bringatrailer.com/auctions/?search={quote_plus(f'{yr} {make} {model}'.strip())}")
-    return _scrape_generic_portal(
-        watchlist,
-        source_key="bringatrailer",
-        seller_label="Bring a Trailer (BaT)",
-        search_urls=list(dict.fromkeys(urls)),
-        base_domain="https://bringatrailer.com",
-        link_pattern=r"bringatrailer\.com/listing/",
-        is_auction=True,
+    aliases = _get_model_search_aliases(make_ref, watchlist.get("model_primary") or "", y_min, y_max)
+
+    ref_lat, ref_lon = resolve_reference_coords(
+        city=watchlist.get("target_city"),
+        state=watchlist.get("target_state"),
+        zip_code=watchlist.get("target_zip"),
+        fallback_lat=float(watchlist.get("target_lat") or DEERFIELD_BEACH_LAT),
+        fallback_lon=float(watchlist.get("target_lon") or DEERFIELD_BEACH_LON),
     )
+
+    urls = ["https://bringatrailer.com/auctions/"]
+    if make_slug and model_slug:
+        urls.append(f"https://bringatrailer.com/{make_slug}/{model_slug}/")
+    for alias in aliases[1:3]:
+        urls.append(f"https://bringatrailer.com/{make_slug}/{alias}/")
+
+    results: dict[str, dict[str, Any]] = {}
+    session = _get_chrome_session()
+    decoder = json.JSONDecoder()
+
+    for url in list(dict.fromkeys(urls)):
+        try:
+            resp = session.get(url, timeout=14)
+            if resp.status_code != 200 or not resp.text:
+                continue
+
+            found_json = False
+            for marker in ("var auctionsCurrentInitialData =", "var auctionsCompletedInitialData ="):
+                idx = resp.text.find(marker)
+                if idx == -1:
+                    continue
+                sub = resp.text[resp.text.find("=", idx) + 1:].lstrip()
+                try:
+                    data, _ = decoder.raw_decode(sub)
+                except Exception:
+                    continue
+                items = data.get("items") or []
+                if not items:
+                    continue
+                found_json = True
+                for it in items:
+                    # Only include currently active auctions (skip historical sold results)
+                    if it.get("active") is False:
+                        continue
+                    cc = str(it.get("country_code") or "US").upper()
+                    if cc not in ("US", "USA", ""):
+                        continue
+
+                    title = str(it.get("title") or "").strip()
+                    if not title or not _title_matches_make(title, make_ref):
+                        continue
+
+                    year = extract_year_from_text(str(it.get("year") or title))
+                    if not _matches_watchlist_generation_and_model(title, year, watchlist, str(it.get("excerpt") or "")):
+                        continue
+
+                    ext_id = str(it.get("id") or "")
+                    full_url = _normalize_url(str(it.get("url") or ""), base_domain="https://bringatrailer.com")
+                    if not full_url:
+                        continue
+                    if not ext_id:
+                        ext_id = re.sub(r"[^a-zA-Z0-9_-]", "", full_url.rstrip("/").split("/")[-1])[:40]
+                    if not ext_id or ext_id in results:
+                        continue
+
+                    raw_bid = it.get("current_bid") or it.get("current_bid_formatted")
+                    price_usd, price_display = parse_price_to_usd(raw_bid)
+                    if price_usd:
+                        price_display = f"${price_usd:,} (Lance/Leilão)"
+                    else:
+                        price_display = "🔨 Leilão Ao Vivo"
+
+                    if is_likely_part_or_memorabilia(title, price_usd, is_auction_portal=True):
+                        continue
+
+                    dist_miles = None
+                    try:
+                        if it.get("lat") is not None and it.get("lon") is not None:
+                            dist_miles = _haversine_miles(float(it["lat"]), float(it["lon"]), ref_lat, ref_lon)
+                    except Exception:
+                        dist_miles = None
+
+                    loc_str = str(it.get("country") or "").strip()
+                    if not loc_str or loc_str.lower() == "united states":
+                        loc_str = "Estados Unidos (BaT Live Auction)"
+
+                    norm_item = _normalize_listing_item(
+                        {
+                            "id": _make_listing_id(watchlist["id"], "bringatrailer", ext_id),
+                            "watchlist_id": watchlist["id"],
+                            "source": "bringatrailer",
+                            "external_id": ext_id,
+                            "title": title,
+                            "subtitle": "🔨 Bring a Trailer (Ao Vivo)",
+                            "year": year,
+                            "make": watchlist.get("make", make_ref),
+                            "model": watchlist.get("model_primary", model_slug),
+                            "price_usd": price_usd,
+                            "price_display": price_display,
+                            "location": loc_str,
+                            "state": "",
+                            "distance_miles": dist_miles,
+                            "url": full_url,
+                            "image_url": str(it.get("thumbnail_url") or ""),
+                            "description": str(it.get("excerpt") or title)[:300],
+                            "seller_info": "Bring a Trailer (BaT)",
+                        },
+                        watchlist,
+                        base_domain="https://bringatrailer.com",
+                        seller_fallback="Bring a Trailer (BaT)",
+                        is_auction=True,
+                    )
+                    if norm_item:
+                        results[ext_id] = norm_item
+            # Once the live /auctions/ catalog JSON succeeds, no need to re-parse historical category pages
+            if found_json and url == "https://bringatrailer.com/auctions/":
+                break
+        except Exception as exc:
+            print(f"[BaT] Error scraping {url}: {exc}")
+
+    return list(results.values())
 
 
 def _clean_us_model_query(watchlist: dict[str, Any], portal_id: str) -> tuple[str, str]:
@@ -1494,12 +1692,15 @@ def scrape_classiccom(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
     make, model = _clean_us_model_query(watchlist, "classiccom")
     y_min = int(watchlist.get("year_min", 1960))
     y_max = int(watchlist.get("year_max", y_min))
+    aliases = _get_model_search_aliases(watchlist.get("make") or make, watchlist.get("model_primary") or model, y_min, y_max)
     q_broad = quote_plus(f"{make} {model}".strip())
     q_yr = quote_plus(f"{y_min} {make} {model}".strip())
     urls = [
         f"https://www.classic.com/search?q={q_broad}&for_sale=true",
         f"https://www.classic.com/search?q={q_yr}&for_sale=true",
     ]
+    for alias in aliases[1:5]:
+        urls.append(f"https://www.classic.com/search?q={quote_plus(f'{make} {alias}'.strip())}&for_sale=true")
     if y_max != y_min:
         urls.append(f"https://www.classic.com/search?q={quote_plus(f'{y_max} {make} {model}'.strip())}&for_sale=true")
     return _scrape_generic_portal(
@@ -1560,12 +1761,17 @@ def scrape_cargurus(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
 
 def scrape_streetside(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
     make, model = _clean_us_model_query(watchlist, "streetside")
-    q = quote_plus(f"{make} {model}".strip())
+    y_min = int(watchlist.get("year_min", 1960))
+    y_max = int(watchlist.get("year_max", y_min))
+    aliases = _get_model_search_aliases(watchlist.get("make") or make, watchlist.get("model_primary") or model, y_min, y_max)
+    urls = [f"https://www.streetsideclassics.com/vehicles?q={quote_plus(f'{make} {model}'.strip())}"]
+    for alias in aliases[1:4]:
+        urls.append(f"https://www.streetsideclassics.com/vehicles?q={quote_plus(f'{make} {alias}'.strip())}")
     return _scrape_generic_portal(
         watchlist,
         source_key="streetside",
         seller_label="Streetside Classics USA",
-        search_urls=[f"https://www.streetsideclassics.com/vehicles?q={q}"],
+        search_urls=list(dict.fromkeys(urls)),
         base_domain="https://www.streetsideclassics.com",
         link_pattern=r"/vehicles/\d+",
     )
@@ -1663,44 +1869,144 @@ def scrape_bonhams(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
         source_key="bonhams",
         seller_label="Bonhams Cars Auctions",
         search_urls=[
-            f"https://cars.bonhams.com/search/?q={q_broad}",
-            f"https://cars.bonhams.com/search/?q={q_yr}",
+            f"https://www.bonhams.com/search/?q={q_broad}",
+            f"https://cars.bonhams.com/auctions/",
+            f"https://www.bonhams.com/search/?q={q_yr}",
         ],
         base_domain="https://cars.bonhams.com",
-        link_pattern=r"cars\.bonhams\.com/auction/|/lot/\d+|/online-auctions/",
+        link_pattern=r"bonhams\.com/auction/|/lot/\d+|/auctions/",
         is_auction=True,
     )
 
 
 def scrape_hagerty(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
+    """Scrape Hagerty Marketplace live auctions & classifieds via Next.js __APOLLO_STATE__ JSON."""
     make, model = _clean_us_model_query(watchlist, "hagerty")
+    make_ref = (watchlist.get("make") or make).strip()
     y_min = int(watchlist.get("year_min", 1960))
     y_max = int(watchlist.get("year_max", y_min))
     q_broad = quote_plus(f"{make} {model}".strip())
-    return _scrape_generic_portal(
-        watchlist,
-        source_key="hagerty",
-        seller_label="Hagerty Marketplace Auctions",
-        search_urls=[
-            f"https://www.hagerty.com/marketplace/search?q={q_broad}&type=auctions&yearFrom={y_min}&yearTo={y_max}",
-            f"https://www.hagerty.com/marketplace/search?q={q_broad}&yearFrom={y_min}&yearTo={y_max}",
-        ],
-        base_domain="https://www.hagerty.com",
-        link_pattern=r"/marketplace/(auction|classified|listing)/",
-        is_auction=True,
-    )
+    search_urls = [
+        f"https://www.hagerty.com/marketplace/search?search={q_broad}&forSale=true",
+        f"https://www.hagerty.com/marketplace/search?q={q_broad}&yearFrom={y_min}&yearTo={y_max}",
+    ]
+
+    results: dict[str, dict[str, Any]] = {}
+    session = _get_chrome_session()
+    parsed_apollo = False
+
+    for url in search_urls:
+        try:
+            resp = session.get(url, timeout=14)
+            if resp.status_code != 200 or not resp.text:
+                continue
+            soup = BeautifulSoup(resp.text, "lxml")
+            nd = soup.find("script", id="__NEXT_DATA__")
+            if not nd or not nd.string:
+                continue
+            apollo = json.loads(nd.string).get("props", {}).get("pageProps", {}).get("__APOLLO_STATE__", {})
+            if not isinstance(apollo, dict):
+                continue
+
+            for _, node in apollo.items():
+                if not isinstance(node, dict):
+                    continue
+                tn = str(node.get("__typename") or "")
+                if tn not in ("AuctionVehicleSearchNode", "ClassifiedVehicleSearchNode", "ListingVehicleSearchNode"):
+                    continue
+                parsed_apollo = True
+
+                title = str(node.get("auctionTitle") or node.get("title") or "").strip()
+                n_make = str(node.get("make") or "").strip()
+                n_model = str(node.get("model") or "").strip()
+                n_year = extract_year_from_text(str(node.get("year") or title))
+                if not title:
+                    title = f"{n_year or ''} {n_make} {n_model}".strip()
+                if not title or not _title_matches_make(f"{title} {n_make}", make_ref):
+                    continue
+                if not _matches_watchlist_generation_and_model(title, n_year, watchlist, f"{n_model} {node.get('trim') or ''}"):
+                    continue
+
+                ext_id = str(node.get("id") or "")
+                slug_val = str(node.get("slug") or ext_id).strip("/")
+                raw_u = str(node.get("url") or "").strip()
+                if not raw_u:
+                    kind = "classified" if "Classified" in tn else "auction"
+                    raw_u = f"https://www.hagerty.com/marketplace/{kind}/{slug_val}"
+                full_url = _normalize_url(raw_u, base_domain="https://www.hagerty.com")
+                if not full_url or not ext_id or ext_id in results:
+                    continue
+
+                bid_obj = node.get("currentHighestBid") or node.get("price") or node.get("askingPrice") or {}
+                raw_price = bid_obj.get("amount") if isinstance(bid_obj, dict) else bid_obj
+                price_usd, price_display = parse_price_to_usd(raw_price)
+                if "Auction" in tn:
+                    price_display = f"${price_usd:,} (Lance/Leilão)" if price_usd else "🔨 Leilão Hagerty"
+
+                if is_likely_part_or_memorabilia(title, price_usd, is_auction_portal=True):
+                    continue
+
+                loc_obj = node.get("location") if isinstance(node.get("location"), dict) else {}
+                city = str(loc_obj.get("city") or "").strip()
+                state_raw = str(loc_obj.get("state") or "").strip()
+                state_code = STATE_NAME_TO_CODE.get(state_raw.lower(), state_raw[:2].upper() if len(state_raw) == 2 else "")
+                loc_str = f"{city}, {state_code}".strip(" ,") if (city or state_code) else "Estados Unidos (Hagerty)"
+
+                photo_obj = node.get("mainPhoto") if isinstance(node.get("mainPhoto"), dict) else {}
+                img_url = str(photo_obj.get("url") or "").strip()
+
+                norm_item = _normalize_listing_item(
+                    {
+                        "id": _make_listing_id(watchlist["id"], "hagerty", ext_id),
+                        "watchlist_id": watchlist["id"],
+                        "source": "hagerty",
+                        "external_id": ext_id,
+                        "title": title,
+                        "subtitle": "🔨 Hagerty Marketplace",
+                        "year": n_year,
+                        "make": n_make or make_ref,
+                        "model": n_model or model,
+                        "price_usd": price_usd,
+                        "price_display": price_display,
+                        "location": loc_str,
+                        "city": city,
+                        "state": state_code,
+                        "url": full_url,
+                        "image_url": img_url,
+                        "description": title,
+                        "seller_info": "Hagerty Marketplace Auctions",
+                    },
+                    watchlist,
+                    base_domain="https://www.hagerty.com",
+                    seller_fallback="Hagerty Marketplace Auctions",
+                    is_auction=True,
+                )
+                if norm_item:
+                    results[ext_id] = norm_item
+            if parsed_apollo:
+                break
+        except Exception as exc:
+            print(f"[Hagerty] Error parsing {url}: {exc}")
+
+    return list(results.values())
 
 
 def scrape_pcarmarket(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
     make, model = _clean_us_model_query(watchlist, "pcarmarket")
-    q = quote_plus(f"{make} {model}".strip())
+    y_min = int(watchlist.get("year_min", 1960))
+    y_max = int(watchlist.get("year_max", y_min))
+    aliases = _get_model_search_aliases(watchlist.get("make") or make, watchlist.get("model_primary") or model, y_min, y_max)
+    urls = [f"https://www.pcarmarket.com/?s={quote_plus(f'{make} {model}'.strip())}"]
+    for alias in aliases[1:3]:
+        urls.append(f"https://www.pcarmarket.com/?s={quote_plus(f'{make} {alias}'.strip())}")
+    urls.append("https://www.pcarmarket.com/auction/")
     return _scrape_generic_portal(
         watchlist,
         source_key="pcarmarket",
         seller_label="PCarMarket Auctions",
-        search_urls=[f"https://www.pcarmarket.com/auction/search/?q={q}"],
+        search_urls=list(dict.fromkeys(urls)),
         base_domain="https://www.pcarmarket.com",
-        link_pattern=r"pcarmarket\.com/auction/(?!search)[a-z0-9-]+",
+        link_pattern=r"pcarmarket\.com/auction/(?!search)[a-z0-9-]+|/auction/[a-z0-9-]+",
         is_auction=True,
     )
 

@@ -2084,6 +2084,16 @@
       if (spinnerEl) spinnerEl.classList.remove('hidden');
       if (progressWrap) progressWrap.classList.remove('hidden');
       if (progressBar) progressBar.className = 'h-full rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-sky-400 scan-bar-indeterminate';
+      const portalsEl = document.getElementById('scanBannerPortals');
+      if (portalsEl) {
+        portalsEl.innerHTML = [
+          'eBay Motors', 'ClassicCars', 'AutoTrader', 'Hemmings',
+          '🔨 Bring a Trailer', '🔨 Mecum', '🔨 Barrett-Jackson',
+          "🔨 RM Sotheby's", '🔨 Cars & Bids', '+9 portais & leilões EUA'
+        ].map((lbl, idx) =>
+          `<span class="px-2 py-0.5 rounded bg-slate-950/80 border ${idx >= 4 ? 'border-amber-500/40 text-amber-200' : 'border-slate-700 text-slate-300'}">${lbl}</span>`
+        ).join('');
+      }
       if (closeBtn) closeBtn.classList.add('hidden');
       if (timerEl) timerEl.textContent = '00:00';
 
@@ -2098,7 +2108,7 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function finishScanVisualFeedback(summaryText, isError = false) {
+    function finishScanVisualFeedback(summaryText, isError = false, sourceDiagnostics = null) {
       isScanningActive = false;
       clearInterval(scanTimerInterval);
       const banner = document.getElementById('scanProgressBanner');
@@ -2108,6 +2118,7 @@
       const spinnerEl = document.getElementById('scanBannerSpinner');
       const progressBar = document.getElementById('scanBannerProgressBar');
       const closeBtn = document.getElementById('btnCloseScanBanner');
+      const portalsEl = document.getElementById('scanBannerPortals');
 
       if (banner) {
         banner.classList.remove('border-amber-400', 'border-emerald-400', 'border-rose-500');
@@ -2127,11 +2138,35 @@
           ? 'h-full w-full rounded-full bg-rose-500'
           : 'h-full w-full rounded-full bg-emerald-400';
       }
+      if (portalsEl && sourceDiagnostics && typeof sourceDiagnostics === 'object') {
+        const labelMap = {
+          classiccars: 'ClassicCars', hemmings: 'Hemmings', autotrader: 'AutoTrader',
+          classiccom: 'Classic.com', bringatrailer: 'Bring a Trailer', hagerty: 'Hagerty',
+          streetside: 'Streetside', ebay: 'eBay Motors', carscom: 'Cars.com',
+          cargurus: 'CarGurus', carsandbids: 'Cars & Bids', mecum: 'Mecum',
+          barrettjackson: 'Barrett-Jackson', rmsothebys: "RM Sotheby's",
+          bonhams: 'Bonhams', pcarmarket: 'PCarMarket', copart: 'Copart', iaai: 'IAAI'
+        };
+        const entries = Object.entries(sourceDiagnostics).map(([k, v]) => ({
+          id: k,
+          label: labelMap[k] || k,
+          count: typeof v === 'object' ? Number(v.count || 0) : Number(v || 0)
+        }));
+        const withResults = entries.filter(e => e.count > 0).sort((a, b) => b.count - a.count);
+        const zeroCount = entries.filter(e => e.count === 0).length;
+        const chips = withResults.map(e =>
+          `<span class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 font-semibold">${escapeHtml(e.label)}: ${e.count}</span>`
+        );
+        if (zeroCount > 0) {
+          chips.push(`<span class="px-2 py-0.5 rounded bg-slate-950/70 border border-slate-700 text-slate-400">${zeroCount} portais sem anúncios ou com bloqueio anti-bot</span>`);
+        }
+        if (chips.length) portalsEl.innerHTML = chips.join('');
+      }
       if (closeBtn) closeBtn.classList.remove('hidden');
 
       scanHideTimeout = setTimeout(() => {
         if (!isScanningActive && banner) banner.classList.add('hidden');
-      }, 9000);
+      }, 18000);
     }
 
     async function triggerScanNow() {
@@ -2176,7 +2211,7 @@
           showToast(msg);
         } else {
           const msg = `${data.total_scraped} veículos encontrados em 18 portais (${data.interesting_new_listings || 0} novidades)!`;
-          finishScanVisualFeedback(msg, false);
+          finishScanVisualFeedback(msg, false, data.source_diagnostics || data.source_stats || null);
           showToast(`Varredura concluída: ${msg}`);
         }
         await loadDashboard();
