@@ -1166,6 +1166,7 @@
     let taxonomyYears = [];
     let modalYearFilteredMakes = [];
     let portalRules = [];
+    let scraperIntegrations = {};
     let systemSettings = {};
     let currentTierFilter = 'all';
     let currentSourceFilter = 'all';
@@ -2359,6 +2360,7 @@
         if (resPortals.ok) {
           const dp = await resPortals.json();
           portalRules = dp.portals || [];
+          scraperIntegrations = dp.integrations || {};
           renderPortalRulesModal();
         }
       } catch (err) {
@@ -2736,7 +2738,49 @@
         container.innerHTML = '<div class="text-slate-400 p-4 text-center">Carregando especificações de rede dos portais...</div>';
         return;
       }
-      container.innerHTML = portalRules.map(p => `
+      const proxyOk = !!scraperIntegrations.residential_proxy_configured;
+      const browserOk = !!scraperIntegrations.remote_browser_configured;
+      const ebayOk = !!scraperIntegrations.ebay_browse_api_configured;
+      const badge = (ok, onLbl, offLbl) => ok
+        ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-[10px]">${onLbl}</span>`
+        : `<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 font-semibold text-[10px]">${offLbl}</span>`;
+
+      const integrationsHtml = `
+        <div class="bg-gradient-to-br from-slate-900 to-slate-950 border border-amber-500/40 rounded-xl p-4 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+            <span class="font-extrabold text-amber-300 text-xs">🔌 Integrações Prontas (Ativação via Variáveis de Ambiente no Render)</span>
+            <span class="text-[10px] text-slate-400 font-mono">Zero alteração de código p/ ativar</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+            <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-2.5 space-y-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-bold text-white">Proxy Residencial</span>
+                ${badge(proxyOk, 'ATIVO', 'EM ESPERA')}
+              </div>
+              <div class="text-[10px] text-slate-400 font-mono">SCRAPER_PROXY_URL</div>
+              <p class="text-[10px] text-slate-300">Desbloqueia WAF/Cloudflare em Mecum, Barrett-Jackson, Cars.com e CarGurus.</p>
+            </div>
+            <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-2.5 space-y-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-bold text-white">Browser Remoto JS</span>
+                ${badge(browserOk, 'ATIVO', 'EM ESPERA')}
+              </div>
+              <div class="text-[10px] text-slate-400 font-mono">SCRAPER_RENDER_PROVIDER / API_KEY</div>
+              <p class="text-[10px] text-slate-300">Ativa Cars &amp; Bids, RM Sotheby's, Copart e fallback automático Cloudflare (ScrapingBee, ZenRows ou Browserless).</p>
+            </div>
+            <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-2.5 space-y-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-bold text-white">eBay Browse API</span>
+                ${badge(ebayOk, 'ATIVO', 'EM ESPERA')}
+              </div>
+              <div class="text-[10px] text-slate-400 font-mono">EBAY_CLIENT_ID / SECRET</div>
+              <p class="text-[10px] text-slate-300">Substitui scraping HTML por API oficial OAuth do eBay Motors (sem HTTP 403).</p>
+            </div>
+          </div>
+        </div>
+      `;
+
+      container.innerHTML = integrationsHtml + portalRules.map(p => `
         <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
             <div class="flex items-center gap-2">

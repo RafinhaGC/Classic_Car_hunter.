@@ -36,6 +36,7 @@ from app.pdf_export import generate_listings_csv, generate_listings_pdf
 from app.scrapers import (
     ALL_DEFAULT_SOURCES,
     _normalize_url,
+    get_scraper_integrations_status,
     run_watchlist_scan,
     score_and_classify_listing,
 )
@@ -1045,8 +1046,11 @@ def get_taxonomy_models(
 
 @app.get("/api/taxonomy/portals")
 def get_taxonomy_portals(current_user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
-    """Return reverse-engineered portal filter rules, hierarchy, and parameter specs."""
-    return {"portals": get_portal_rules()}
+    """Return reverse-engineered portal filter rules, hierarchy, parameter specs, and integration readiness."""
+    return {
+        "portals": get_portal_rules(),
+        "integrations": get_scraper_integrations_status(),
+    }
 
 
 def _query_filtered_listings(
