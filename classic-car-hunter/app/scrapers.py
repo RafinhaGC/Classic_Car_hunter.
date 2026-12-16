@@ -550,6 +550,8 @@ def score_and_classify_listing(
     p_max = min(1_000_000, max(p_min, int(watchlist.get("price_max", 1_000_000))))
     y_min = int(watchlist.get("year_min", 1960))
     y_max = int(watchlist.get("year_max", 1960))
+    if y_min > y_max:
+        y_min, y_max = y_max, y_min
     search_scope = (watchlist.get("search_scope") or "nationwide").strip().lower()
     primary_kw = (watchlist.get("model_primary") or "Eureka").strip().lower()
     primary_tokens = [p.strip() for p in primary_kw.split("/") if p.strip()] or [primary_kw]
@@ -703,6 +705,8 @@ def scrape_classiccars(watchlist: dict[str, Any]) -> list[dict[str, Any]]:
     primary_slug = slugs["model"]["classiccars"]
     y_min = int(watchlist.get("year_min", 1960))
     y_max = int(watchlist.get("year_max", 1960))
+    if y_min > y_max:
+        y_min, y_max = y_max, y_min
     related_raw = (watchlist.get("related_keywords") or "").lower()
     aliases = _get_model_search_aliases(watchlist.get("make") or "", watchlist.get("model_primary") or "", y_min, y_max)
 
@@ -2583,6 +2587,8 @@ def run_watchlist_scan(watchlist: dict[str, Any]) -> dict[str, Any]:
 
     y_min = int(watchlist.get("year_min", 1960))
     y_max = int(watchlist.get("year_max", 1960))
+    if y_min > y_max:
+        y_min, y_max = y_max, y_min
     primary_kw = (watchlist.get("model_primary") or "").strip().lower()
     broad_model = primary_kw in ("", "all", "todos", "qualquer", "*")
 

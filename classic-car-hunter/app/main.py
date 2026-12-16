@@ -1033,15 +1033,16 @@ def get_taxonomy(
 
 @app.get("/api/taxonomy/models")
 def get_taxonomy_models(
-    make: str = Query(...),
+    make: str = Query(..., min_length=1),
     year: Optional[int] = Query(default=None, ge=1900, le=2026),
     year_min: Optional[int] = Query(default=None, ge=1900, le=2026),
     year_max: Optional[int] = Query(default=None, ge=1900, le=2026),
     current_user: dict[str, Any] = Depends(get_current_user),
 ) -> dict[str, Any]:
     """Return models for a specific make, filtered dynamically by year or year range."""
-    models = get_models_for_make(make, year=year, year_min=year_min, year_max=year_max)
-    return {"make": make, "year": year, "models": models}
+    clean_make = make.strip()
+    models = get_models_for_make(clean_make, year=year, year_min=year_min, year_max=year_max)
+    return {"make": clean_make, "year": year, "models": models}
 
 
 @app.get("/api/taxonomy/portals")
@@ -1196,7 +1197,7 @@ def get_listings(
     price_filter: str = "all",
     min_price: Optional[int] = Query(default=None, ge=1, le=1_000_000),
     max_price: Optional[int] = Query(default=None, ge=1, le=1_000_000),
-    max_distance: Optional[float] = None,
+    max_distance: Optional[float] = Query(default=None, ge=0, le=10000),
     only_favorites: bool = False,
     only_new: bool = False,
     only_interesting_new: bool = False,
@@ -1235,7 +1236,7 @@ def export_listings_pdf(
     tier: str = "all",
     min_price: Optional[int] = Query(default=None, ge=1, le=1_000_000),
     max_price: Optional[int] = Query(default=None, ge=1, le=1_000_000),
-    max_distance: Optional[float] = None,
+    max_distance: Optional[float] = Query(default=None, ge=0, le=10000),
     only_favorites: bool = False,
     search: str = "",
     sort_by: str = "score",
@@ -1285,7 +1286,7 @@ def export_listings_csv(
     tier: str = "all",
     min_price: Optional[int] = Query(default=None, ge=1, le=1_000_000),
     max_price: Optional[int] = Query(default=None, ge=1, le=1_000_000),
-    max_distance: Optional[float] = None,
+    max_distance: Optional[float] = Query(default=None, ge=0, le=10000),
     only_favorites: bool = False,
     search: str = "",
     sort_by: str = "score",

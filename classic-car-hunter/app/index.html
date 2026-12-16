@@ -161,7 +161,7 @@
       animation: scanSlide 1.5s ease-in-out infinite;
     }
     @media print {
-      header, nav, #scanProgressBanner, #loginOverlay, .modal-shell, #toast { display: none !important; }
+      header, nav, #scanProgressBanner, #monitoredSourcesSection, #loginOverlay, .modal-shell, #toast { display: none !important; }
       body { background: #ffffff !important; color: #111827 !important; padding: 0 !important; }
       article, tr { break-inside: avoid; background: #ffffff !important; color: #111827 !important; border-color: #cbd5e1 !important; }
     }
@@ -583,6 +583,57 @@
 
     <!-- GRADE DE VEÍCULOS -->
     <section id="listingsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+    </section>
+
+    <!-- TRANSPARÊNCIA DAS FONTES CONSULTADAS (18 PORTAIS & LEILÕES EUA) -->
+    <section id="monitoredSourcesSection" class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+        <div>
+          <span class="text-[10px] uppercase tracking-widest text-amber-400 font-bold">Transparência de Coleta Nationwide (50 Estados)</span>
+          <h2 class="text-sm font-extrabold text-white">🌐 Fontes Consultadas nos EUA (8 Marketplaces + 10 Casas de Leilão)</h2>
+        </div>
+        <button type="button" onclick="openPortalRulesModal()" class="text-xs px-3 py-1.5 rounded-xl bg-blue-900/50 hover:bg-blue-800 text-blue-100 border border-blue-400/40 font-semibold transition">
+          Ver Regras Técnicas &amp; Status de Integração
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
+          <div class="font-bold text-slate-200 flex items-center justify-between">
+            <span>🏬 Marketplaces &amp; Classificados (8)</span>
+            <span class="text-[10px] text-slate-400">Venda Direta &amp; Dealers EUA</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-[11px]">
+            <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-200">Hemmings (Classifieds &amp; Auctions)</span>
+            <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-200">Classic.com</span>
+            <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-200">ClassicCars.com</span>
+            <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-200">AutoTrader Classics</span>
+            <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-200">Streetside Classics</span>
+            <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300" title="Ativo via eBay Browse API ou Browser Remoto">eBay Motors (API/Browser)</span>
+            <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300" title="Requer Proxy/Browser Remoto para Cloudflare">Cars.com (Cloudflare)</span>
+            <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300" title="Requer Proxy/Browser Remoto">CarGurus (Anti-bot)</span>
+          </div>
+        </div>
+
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
+          <div class="font-bold text-slate-200 flex items-center justify-between">
+            <span>🔨 Casas de Leilão dos EUA (10)</span>
+            <span class="text-[10px] text-slate-400">Lotes Ao Vivo &amp; Salvados</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-[11px]">
+            <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-200">🔨 Bring a Trailer (BaT)</span>
+            <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-200">🔨 Hagerty Marketplace</span>
+            <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-200">🔨 Bonhams Cars</span>
+            <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-200">🔨 PCarMarket</span>
+            <span class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-200" title="Ativado via SCRAPER_RENDER_API_KEY">🔨 Cars &amp; Bids (Browser JS)</span>
+            <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300">🔨 Mecum Auctions</span>
+            <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300">🔨 Barrett-Jackson</span>
+            <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300">🔨 RM Sotheby's</span>
+            <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300">🔨 Copart</span>
+            <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300">🔨 IAAI</span>
+          </div>
+        </div>
+      </div>
     </section>
 
   </main>
